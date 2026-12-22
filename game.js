@@ -83,7 +83,7 @@ function build(s) {
       while (y < base + 60 - gap - 2) {
         y += gap + rnd() * 2.6; x += (rnd() - .5) * 13; if (y > base + 55) break;
         const w = 2.8 + rnd() * (4.4 - z * .5), d = 1.6 + rnd() * 1.8;
-        if (z == 1 && !lift && rnd() < .45) { lift = true; const m = { x0: x - 1.5, x1: x + 1.5, y0: y - .5, y1: y, z0: 0, z1: 2.4, mv: 1, by: y, amp: 2.6, ph: rnd() * 6 }; blocks.push(m); moving.push(m); }
+        if (z == 1 && !lift && rnd() < .45) { lift = true; const m = { x0: x - 1.5, x1: x + 1.5, y0: y - .5, y1: y, z0: 0, z1: 2.4, mv: 1, by: y, amp: 2.6, ph: rnd() * 6 }; blocks.push(m); moving.push(m); B(x + (rnd() < .5 ? -3.4 : 3.4), y, 2.4, .9, 1.7); } // fixed foothold beside every lift
         else { lift = false; B(x, y, w, .8 + rnd() * 1.6, d); if (rnd() < .4) B(x + (rnd() - .5) * w, y - 1.8, w * .6, 1.4 + rnd() * 2, d * .6);
           if (rnd() < .42) pickups.push({ x: x + (rnd() - .5) * w * .5, y: y + .55, z: d * .55, k: rnd() < .45 ? 0 : rnd() < .5 ? 1 : 2 }); }
         if (z == 3 && rnd() < .55) vents.push({ x: x + (rnd() - .5) * 7, y: y + 3, w: 2.2, h: 2.4, ph: rnd() * 5 });
