@@ -27,5 +27,6 @@ body.t #keysD,body.t kbd{display:none}body.t #keysT{display:grid}
 body.t #light{bottom:auto;top:16px}body.t #items{bottom:14px;right:14px}body.t #items button{padding:7px 9px;font-size:12px}
 @media(max-width:640px){body.t #light{top:104px;width:80vw}#rail{right:14px;height:28%;top:26%}body.t #msg{word-break:keep-all;top:25%}}
 @media(max-width:1340px){body:not(.t) #light{left:20px;transform:none;width:calc(100vw - 500px);max-width:420px}}
-#diff{display:inline-flex;background:#0b1320cc;border-radius:8px;padding:4px}#diff button{background:none;padding:8px 18px;border-radius:6px}#diff [aria-pressed=true]{background:#2b4058;color:#ffcf8a;font-weight:700}#diff button:disabled{opacity:.6;cursor:default}
+.seg{display:inline-flex;background:#0b1320cc;border-radius:8px;padding:4px}.seg button{background:none;padding:8px 18px;border-radius:6px}.seg [aria-pressed=true]{background:#2b4058;color:#ffcf8a;font-weight:700}.seg button:disabled{opacity:.6;cursor:default}
 #menu #best{margin:8px 0 18px}body.t #stick{bottom:76px}
+#who{margin-bottom:8px}.seg button{padding:8px 14px!important}#credit{font-size:13px;opacity:.75}#credit a{color:inherit}.row button:disabled{opacity:.6;cursor:default}
