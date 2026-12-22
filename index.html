@@ -14,7 +14,7 @@
   <div id="rail"><i id="railInk"></i><i id="railMe"></i></div>
   <div id="light"><div id="bar"><i id="oil"></i><i id="sta"></i></div><small><span id="staT"></span><span id="oilT"></span></small></div>
   <div id="items">
-    <button data-i="0"><kbd>1</kbd>기름병<b></b></button><button data-i="1"><kbd>2</kbd>쉼못<b></b></button><button data-i="2"><kbd>3</kbd>빛실<b></b></button>
+    <button data-i="0"><kbd>1</kbd>기름병<b></b></button><button data-i="1"><kbd>2</kbd>쉼못<b></b></button><button data-i="2"><kbd>3</kbd>빛실<b></b></button><button data-i="3"><kbd>4</kbd>종이갓<b></b></button>
   </div>
   <button id="pauseB" aria-label="일시정지">Ⅱ</button>
   <div id="msg" role="status"></div>
@@ -23,10 +23,10 @@
 <main id="menu"><section>
   <h1>EMBERWICK</h1><p id="sub">하늘의 별 하나가 꺼졌습니다. 작은 등불인 당신이 탑 꼭대기까지 불씨를 옮겨야 합니다.</p>
   <div id="result"></div>
+  <div id="diff" role="group" aria-label="난이도"><button>산책</button><button>모험</button><button>폭풍</button></div><p id="best"></p>
   <div class="row"><button id="play">오늘의 탑 오르기</button><button id="rand" class="alt">무작위 탑</button><button id="back" class="alt" hidden>마지막 화로로</button></div>
-  <dl id="keysD"><dt>WASD</dt><dd>이동 · 벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>벽 붙잡기</dd><dt>Space</dt><dd>점프 · 벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3</dt><dd>기름병 · 쉼못 · 빛실</dd><dt>Esc / M</dt><dd>일시정지 / 소리</dd></dl>
+  <dl id="keysD"><dt>WASD</dt><dd>이동 · 벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>벽 붙잡기</dd><dt>Space</dt><dd>점프 · 벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 종이갓(활공)</dd><dt>Esc / M</dt><dd>일시정지 / 소리</dd></dl>
   <dl id="keysT"><dt>왼쪽 스틱</dt><dd>이동 · 벽에서는 상하좌우</dd><dt>오른쪽 드래그</dt><dd>시점</dd><dt>잡기 누르기</dt><dd>벽 붙잡기</dd><dt>점프</dt><dd>벽에서는 위로 도약</dd></dl>
-  <p id="best"></p>
 </section></main>
 <script type="module" src="game.js"></script>
 </body></html>
