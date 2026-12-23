@@ -188,7 +188,7 @@ const inp = { x: 0, y: 0, jump: false, grab: false }, keys = {};
 let diff = 1, ghostRun = null, shake = 0; const DIFF = [{ n: '산책', ink: 0, dmg: .5 }, { n: '모험', ink: 1, dmg: 1 }, { n: '폭풍', ink: 1.8, dmg: 1.25 }];
 const white = new THREE.Color(0xffffff); let G, mode = 'menu', yaw = 0, pitch = .12, dist = 6, bestKey = 'emberwick-peak';
 function reset() {
-  G = { x: 0, y: 1, z: 84, vx: 0, vy: 0, vz: 0, n: null, oil: 100, sta: 100, t: 0, ink: -9, hold: 0, camp: 0, ground: null, face: Math.PI, mv: null, items: [1, 2, 1, 1], d: diff, hat: false, down: 0, rev: 0, helping: 0, helpCd: 0, sparks: 0, rec: [], draft: null, cool: 0, falls: 0, wind: 0, rock: null, rockT: 6, zone: -1, jumpBuf: 0, coyote: 0, peak: 0, sky: 0, dry: true, used: false, boons: [], open: new Set(), pick: null, hurts: 0, tumble: 0, hang: 0, landed: 0, sy: null, hurt: 0, walk: 0 };
+  G = { x: 0, y: 1, z: 84, vx: 0, vy: 0, vz: 0, n: null, oil: 100, sta: 100, t: 0, ink: -9, hold: 0, camp: 0, ground: null, face: Math.PI, mv: null, items: [1, 2, 1, 1], d: diff, hat: false, down: 0, rev: 0, helping: 0, helpCd: 0, sparks: 0, rec: [], draft: null, cool: 0, falls: 0, wind: 0, rock: null, rockT: 6, zone: -1, jumpBuf: 0, coyote: 0, peak: 0, sky: 0, dry: true, used: false, boons: [], open: new Set(), pick: null, moth: null, mothT: 12, met: false, hurts: 0, tumble: 0, hang: 0, landed: 0, sy: null, hurt: 0, walk: 0 };
   yaw = 0; pitch = .12; pickups.forEach(p => { p.got = false; p.m.visible = true; }); ribbons.forEach(r => level.remove(r.m)); ribbons.length = 0; pegs.forEach(p => level.remove(p.m)); pegs.length = 0; close = null; G.y = floorAt(0, 6, 84, 14) ?? 1; crumbs.forEach(c => { c.st = 0; c.off = false; }); pickUI(); chests.forEach(c => c.beam.visible = true); ghostRun = room ? null : store.ghost(); starM.emissive.set(0x222a44); starM.color.set(0x8890a8); starGlow.material.opacity = .12; starGlow.scale.setScalar(14);
 }
 const pegs = [], RAD = .34;
@@ -204,12 +204,23 @@ function tween(pts, dur, cb) { G.mv = { pts: [[G.x, G.y, G.z], ...pts], t: 0, du
 function hurt(n, why) { n *= DIFF[G.d].dmg; shake = .35; G.oil = Math.max(0, G.oil - n); G.sta = Math.min(G.sta, G.oil); G.hurt = 1; G.hurts++; if (why) say(why, 1.6); sfx('hurt'); }
 function die(why) {
   if (room) return respawn(why);
-  G.falls++; Object.assign(G, { vx: 0, vy: 0, vz: 0, n: null, mv: null, hat: false, oil: 100, sta: 100, rock: null, ground: null }); atCamp(); G.ink = Math.min(G.ink, G.y - 14); G.hold = 12; say(why + ' 마지막 화로에서 다시 타오릅니다.', 3.5); sfx('die');
+  G.falls++; Object.assign(G, { vx: 0, vy: 0, vz: 0, n: null, mv: null, hat: false, oil: 100, sta: 100, rock: null, ground: null }); atCamp(); G.ink = Math.min(G.ink, G.y - 14); G.hold = 12; G.moth = null; G.mothT = 15; say(why + ' 마지막 화로에서 다시 타오릅니다.', 3.5); sfx('die');
 }
 const SKY = [null, { n: '비', tip: '비가 내립니다. 바위가 젖어 빛이 빨리 닳습니다. 지붕이나 동굴 아래는 괜찮습니다' }, { n: '안개', tip: '짙은 안개가 낍니다. 청록색 등불을 따라가세요' }, { n: '별비', tip: '별비가 내립니다! 잠시 빛이 훨씬 덜 닳습니다' }];
 const skyAt = t => { const i = Math.floor(t / 45); if (i < 1 || i % 2 == 0) return 0; const h = hash(seed % 9973, i, 3); return h < .4 ? 1 : h < .7 ? 2 : 3; };
 function weather() { const w = skyAt(G.t); if (w != G.sky) { G.sky = w; if (w) say(SKY[w].tip, 4); } G.dry = true; if (w == 1) { G.dry = false; for (let h = 2; h < 9; h += .6) if (field(G.x, G.y + h, G.z) < .1) { G.dry = true; break; } } }
 const skyCost = () => G.sky == 3 ? .55 : G.sky == 1 && !G.dry ? 1.2 : 1;
+// shade moths come up out of the dark for the lantern: shake them off, or stand by a teal lantern where they dare not follow
+const moth = new THREE.Group(), wings = []; { const dark = new THREE.MeshLambertMaterial({ color: 0x2a1c46, side: THREE.DoubleSide, emissive: 0x1a0c38 }), b = new THREE.Mesh(new THREE.SphereGeometry(.11, 8, 6), dark); b.scale.set(1, 1, 2.1); moth.add(b);
+  for (const sd of [1, -1]) { const w = new THREE.Group(), g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, .16, .62 * sd, .04, .42, .5 * sd, 0, -.04, 0, 0, .16, .5 * sd, 0, -.04, 0, 0, -.12, 0, 0, -.02, .4 * sd, 0, -.08, .26 * sd, -.03, -.46], 3)); g.computeVertexNormals(); w.add(new THREE.Mesh(g, dark)); wings.push(w); const e = new THREE.Mesh(new THREE.SphereGeometry(.035, 6, 5), new THREE.MeshBasicMaterial({ color: 0xffe07a })); e.position.set(.06 * sd, .04, .22); moth.add(w, e); } moth.add(glow(0x9a5cff, 1.5, .4)); moth.scale.setScalar(1.25); moth.visible = false; scene.add(moth); }
+const safe = () => level.trail.some(t => Math.abs(t.y - G.y) < 3 && Math.hypot(t.x - G.x, t.z - G.z) < 3) || camps.some(c => c.z <= G.camp && Math.abs(c.y - G.y) < 4 && Math.hypot(c.x - G.x, c.q - G.z) < 8);
+function mothStep(dt) { let m = G.moth; if (!m) { if (G.y > 45 && G.y < H - 8 && DIFF[G.d].ink && (G.mothT -= dt) < 0 && !safe()) { const a = Math.atan2(G.x, G.z) + (Math.random() - .5), d = 13; G.moth = { x: G.x + Math.sin(a) * d, y: G.y - 5, z: G.z + Math.cos(a) * d, t: 0, on: false, sh: 0, dir: 0, flap: 0 }; if (!G.met) { G.met = true; say('어둠나방이 빛을 노립니다! 붙으면 점프하거나 좌우로 흔들어 떨쳐내세요', 4.5); } } return; }
+  m.t += dt; if ((m.flap -= dt) < 0) { m.flap = .7; if (Math.hypot(m.x - G.x, m.y - G.y, m.z - G.z) < 9) sfx('flap'); }
+  if (m.away) { m.y += dt * 5; m.x += m.ax * dt * 6; m.z += m.az * dt * 6; if (m.t > 2.5) { G.moth = null; G.mothT = (G.d == 2 ? 14 : 24) + Math.random() * 16; } return; }
+  const flee = () => { const l = Math.hypot(G.x, G.z) || 1; m.on = false; m.away = true; m.t = 0; m.ax = G.x / l; m.az = G.z / l; };
+  if (safe() || G.mv && !m.on || G.down || !m.on && m.t > 16) return flee();
+  if (!m.on) { const dx = G.x - m.x, dy = G.y + .8 - m.y, dz = G.z - m.z, l = Math.hypot(dx, dy, dz) || 1, v = (G.d == 2 ? 5 : 4) * dt; m.x += dx / l * v + Math.sin(m.t * 5) * dt * 1.6; m.y += dy / l * v + Math.sin(m.t * 7) * dt * 1.4; m.z += dz / l * v + Math.cos(m.t * 5) * dt * 1.6; if (l < .75) { m.on = true; m.sh = 0; sfx('latch'); say('어둠나방이 붙었습니다! 점프하거나 좌우로 흔드세요', 2); } return; }
+  m.x = G.x; m.y = G.y + 1.05; m.z = G.z; G.sta = Math.max(0, G.sta - 7.5 * dt); m.sh = Math.max(0, m.sh - dt * .8); const d = Math.abs(inp.x) > .5 ? Math.sign(inp.x) : 0; if (d && d != m.dir) { m.dir = d; m.sh++; } if (m.sh > 2.4 || G.vy > 5) { flee(); G.oil = Math.min(100, G.oil + 4); sfx('shoo'); say('떨쳐냈습니다', 1.2); } }
 function step(dt) {
   G.t += dt; G.cool -= dt; G.jumpBuf -= dt; G.coyote -= dt; G.hurt = Math.max(0, G.hurt - dt * 1.5);
   close = null; for (const m of moving) { const o = m.y; m.y = m.by + Math.sin(G.t * .7 + m.ph) * m.amp; if (!G.mv && (G.ground || G.n) && box(m, G.x, G.y + .3, G.z) < .6) G.y += m.y - o; }
@@ -221,7 +232,7 @@ function step(dt) {
   const z = zoneOf(G.y); if (z != G.zone) { G.zone = z; if (z > (G.seen ?? -1)) { G.seen = z; say(ZONES[z].tip, 3.5); } }
   // the ink rises, waits while you rest at a newly reached brazier
   if (G.hold > 0) G.hold -= dt; else if (G.t > 25) G.ink += dt * DIFF[G.d].ink * (.34 + z * .05 + (G.y - G.ink > 45 ? .5 : 0)); if (room) G.ink = Math.min(G.ink, H - 6);
-  weather(); chestStep(); if (G.down) { stepDown(dt); return; }
+  weather(); chestStep(); mothStep(dt); if (G.down) { stepDown(dt); return; }
   if (room) teamStep(dt);
   if (G.y < H - 1.5) G.oil -= dt * (has(2) ? .1 : .2); if (G.y < G.ink - .3) { G.oil -= dt * 28; G.hurt = Math.max(G.hurt, .7); }
   G.sta = Math.min(G.sta, G.oil); if (G.oil <= 0) return room && mates().length ? fallDown() : die('불씨가 꺼졌습니다.');
@@ -303,10 +314,17 @@ function showBadges() {
   $('#badgeN').textContent = `${got.size} / ${BADGES.length}`; $('#badges').replaceChildren(...BADGES.map(([n, d], i) => { const e = document.createElement('li'), b = document.createElement('b'); b.textContent = n; e.append(b, d); e.className = got.has(i) ? 'on' : ''; return e; }));
   $('#lights').replaceChildren(...LIGHTS.map(([n, c, need], i) => { const b = document.createElement('button'), open = got.size >= need; b.style.setProperty('--c', '#' + c.toString(16).padStart(6, '0')); b.textContent = open ? n : `훈장 ${need}개`; b.disabled = !open; b.setAttribute('aria-pressed', i == tint); b.onclick = () => setTint(i, true); return b; })); }
 function award() { const fresh = BADGES.flatMap((b, i) => !got.has(i) && b[2]() ? [i] : []); fresh.forEach(i => got.add(i)); if (fresh.length) ls('emberwick-badges', [...got].join(',')); showBadges(); return fresh.map(i => BADGES[i][0]); }
+let duel = null;
+function chart() { // height over time, with the camps and every fall
+  const c = $('#graph'), W = c.width = 880, Hh = c.height = 260, g = c.getContext('2d'), p = G.rec, n = p.length / 3, X = i => 14 + i / Math.max(1, n - 1) * (W - 90), Y = y => Hh - 22 - clamp(y, 0, H) / H * (Hh - 44); if (n < 2) return; $('#after').hidden = false; $('#share').textContent = '기록 자랑하기';
+  g.font = '600 20px sans-serif'; [0, 60, 120, 180, 240].forEach(y => { g.strokeStyle = '#ffffff2a'; g.lineWidth = 2; g.beginPath(); g.moveTo(14, Y(y)); g.lineTo(W - 76, Y(y)); g.stroke(); g.fillStyle = '#ffffffb0'; g.fillText(y + 'm', W - 66, Y(y) + 7); });
+  g.beginPath(); for (let i = 0; i < n; i++) g.lineTo(X(i), Y(p[i * 3 + 1])); g.strokeStyle = '#ffc375'; g.lineWidth = 5; g.lineJoin = 'round'; g.stroke(); g.lineTo(X(n - 1), Y(0)); g.lineTo(X(0), Y(0)); g.fillStyle = '#ffb45422'; g.fill();
+  let top = 0; for (let i = 1; i < n; i++) { const y = p[i * 3 + 1]; if (y > p[i * 3 - 2]) top = i; if (p[top * 3 + 1] - y > 7) { g.fillStyle = '#ff7a5c'; g.beginPath(); g.arc(X(top), Y(p[top * 3 + 1]), 7, 0, 7); g.fill(); while (i < n - 1 && p[i * 3 + 4] <= p[i * 3 + 1]) i++; top = i; } } }
+async function share() { const u = new URL(location.pathname, location.href); u.searchParams.set('seed', seed); u.searchParams.set('d', G.d); u.searchParams.set('t', Math.round(G.t)); const txt = `EMBERWICK 240m 정상! ${DIFF[G.d].n} ${fmt(G.t)}, 불씨 ${G.sparks}/12. 같은 산에서 이겨 보세요: ${u.href}`; try { await navigator.clipboard.writeText(txt); $('#share').textContent = '복사했습니다. 친구에게 붙여 넣으세요'; } catch { prompt('이 글을 친구에게 보내세요', txt); } }
 function win(together) {
   if (room && !together) return; if (mode != 'play' && !(room && paused)) return; const solo = !room; paused = false; $('#menu').hidden = true; $('#hud').hidden = false; mode = 'win'; G.vx = G.vz = 0; starM.emissive.set(0xffb040); starM.color.set(0xffe9b0); sfx('win'); say('별이 다시 켜졌습니다', 5); const fresh = award();
   const b = store.get(G.d); if (solo && (!b || G.t < b)) store.set(G.t); if (solo && (!ghostRun || G.t < ghostRun.t)) ls('emberwick-trail', JSON.stringify({ seed, d: G.d, t: G.t, p: G.rec }));
-  setTimeout(() => showMenu(`별을 켰습니다! 기록 ${fmt(G.t)}, 꺼진 횟수 ${G.falls}번, 불씨 ${G.sparks}/12${solo && (!b || G.t < b) ? ' — 최고 기록' : ''}${fresh.length ? `. 새 훈장: ${fresh.join(', ')}` : ''}`), 5000);
+  const best = solo && (!b || G.t < b); setTimeout(() => { if (mode != 'win') return; showMenu(`별을 켰습니다! 기록 ${fmt(G.t)}, 꺼진 횟수 ${G.falls}번, 불씨 ${G.sparks}/12${best ? ' — 최고 기록' : ''}${fresh.length ? `. 새 훈장: ${fresh.join(', ')}` : ''}${duel && duel.seed == seed ? G.t < duel.t ? `. 친구의 기록 ${fmt(duel.t)}을 ${fmt(duel.t - G.t)} 앞섰습니다!` : `. 친구의 기록 ${fmt(duel.t)}까지 ${fmt(G.t - duel.t)} 모자랐습니다` : ''}`); chart(); }, 5000);
 }
 
 /* ---------- co-op: every browser simulates its own climber, the room shares the rest ---------- */
@@ -365,8 +383,8 @@ function wipe(first) { if (first) tell({ k: 'wipe' }); Object.assign(G, { vx: 0,
 let target = null;
 function teamStep(dt) {
   G.helpCd -= dt; G.helping = Math.max(0, G.helping - dt); if (G.joining && (G.joining -= dt) <= 0) { G.joining = 0; const n = mates().filter(p => p.ty > 3); if (n.length || G.ink > 0) respawn('산에 합류했습니다.'); }
-  if ((keys.KeyE || tHelp) && G.helpCd <= 0 && G.sta > 25 && (G.n || G.ground)) { const c = [...pals.values()].find(p => live(p) && !p.down && p.fl & 2 && p.vy < -5 && near(p) < 4); if (c) { G.helpCd = 1.5; G.helping = 1; G.sta -= 18; shake = .3; const n = G.n || { x: 0, z: 0 }; tell({ k: 'catch', to: c.id, x: G.x - n.z * .75, y: G.y + (G.n ? 0 : .1), z: G.z + n.x * .75, g: !G.n }); say(c.name + ' 님을 붙잡았습니다!', 2); sfx('camp'); return; } }
-  const held = keys.KeyE || tHelp, all = [...pals.values()].filter(live); target = null;
+  if ((keys.KeyE || tHelp || pad.help) && G.helpCd <= 0 && G.sta > 25 && (G.n || G.ground)) { const c = [...pals.values()].find(p => live(p) && !p.down && p.fl & 2 && p.vy < -5 && near(p) < 4); if (c) { G.helpCd = 1.5; G.helping = 1; G.sta -= 18; shake = .3; const n = G.n || { x: 0, z: 0 }; tell({ k: 'catch', to: c.id, x: G.x - n.z * .75, y: G.y + (G.n ? 0 : .1), z: G.z + n.x * .75, g: !G.n }); say(c.name + ' 님을 붙잡았습니다!', 2); sfx('camp'); return; } }
+  const held = keys.KeyE || tHelp || pad.help, all = [...pals.values()].filter(live); target = null;
   const d = all.filter(p => p.down && near(p) < 2.4).sort((a, b) => near(a) - near(b))[0];
   if (d) { target = [d, 'rev']; if (held && G.oil > 20) { G.rev += dt; G.helping = .2; if (G.rev > 1.5) { G.rev = 0; d.down = false; G.oil -= 12; tell({ k: 'rev', to: d.id }); say(d.name + ' 님의 불씨를 다시 켰습니다', 2); sfx('camp'); } } else G.rev = 0; }
   else { G.rev = 0; const q = G.ground && all.filter(p => { const dy = G.y - p.ty; return !p.down && dy > .9 && dy < 5 && Math.abs((p.tx - G.x)) < 3.2 && Math.abs(p.tz - G.z) < 4; }).sort((a, b) => near(a) - near(b))[0];
@@ -404,7 +422,9 @@ async function enter(code) {
 
 /* ---------- sound: everything synthesised ---------- */
 let snd = null;
-function audio() { if (snd) return snd.c.resume(); try { snd = new Sound(new AudioContext()); } catch {} }
+const SET = Object.assign({ sens: 1, music: .8, fx: 1, inv: false, tog: false }, (() => { try { return JSON.parse(ls('emberwick-set')) || {}; } catch { return {}; } })()); let tog = false;
+function applySet(save) { for (const [k, a, b] of [['sens', .3, 2.5], ['music', 0, 1], ['fx', 0, 1]]) SET[k] = num(+SET[k], a, b, 1); snd?.volume(SET.music, SET.fx); if (save) ls('emberwick-set', JSON.stringify(SET)); if (!SET.tog) tog = false; }
+function audio() { if (snd) return snd.c.resume(); try { snd = new Sound(new AudioContext()); applySet(); } catch {} }
 const sfx = k => snd?.play(k, Math.max(0, G.zone));
 function ambience() { snd?.update({ play: mode != 'menu' && !document.hidden, y: clamp(G.y / H, 0, 1), wind: Math.abs(G.wind), air: G.ground || G.n || G.mv ? 0 : clamp(Math.abs(G.vy) / 20 + (G.draft ? .3 : 0), 0, 1), ink: DIFF[G.d].ink ? clamp(1 - (G.y - G.ink) / 18, 0, 1) : 0, rain: G.sky == 1 ? G.dry ? .4 : 1 : 0, zone: Math.max(0, G.zone), climb: !!G.n, tired: G.n || G.ground ? clamp(1 - G.sta / 28, 0, 1) : 0 }); }
 
@@ -414,33 +434,40 @@ const isT = matchMedia('(pointer:coarse)').matches; if (isT) document.body.class
 function start(s, fresh = true) { audio(); if (fresh) { build(s); reset(); } mode = 'play'; $('#menu').hidden = true; $('#hud').hidden = false; $('#touch').hidden = !isT; if (!isT) lock(); }
 const lock = () => { try { ren.domElement.requestPointerLock()?.catch?.(() => {}); } catch {} };
 let paused = false;
-function showMenu(txt) { paused = mode == 'play'; mode = 'menu'; inp.grab = false; if (room && !paused) running = false; for (const k in keys) keys[k] = 0; $('#menu').hidden = false; $('#hud').hidden = $('#touch').hidden = true; $('#back').hidden = !paused; $('#result').textContent = txt || ''; $('#play').textContent = paused ? '계속 오르기' : '오늘의 산 오르기'; $('#back').textContent = room ? '동료 곁으로' : '마지막 화로로'; showDiff(); roomUI(); if (document.pointerLockElement) document.exitPointerLock(); }
+function showMenu(txt) { paused = mode == 'play'; mode = 'menu'; inp.grab = false; if (room && !paused) running = false; for (const k in keys) keys[k] = 0; $('#menu').hidden = false; $('#hud').hidden = $('#touch').hidden = true; $('#back').hidden = !paused; $('#result').textContent = txt || ''; $('#after').hidden = true; $('#duel').hidden = !duel || paused || !!room; $('#play').textContent = paused ? '계속 오르기' : '오늘의 산 오르기'; $('#back').textContent = room ? '동료 곁으로' : '마지막 화로로'; showDiff(); roomUI(); if (document.pointerLockElement) document.exitPointerLock(); }
 function showDiff() { document.querySelectorAll('#diff button').forEach((b, i) => { b.setAttribute('aria-pressed', i == diff); b.disabled = paused; }); const b = store.get(); $('#best').textContent = ['어둠이 차오르지 않고 덜 다칩니다.', '어둠이 천천히 차오릅니다.', '어둠이 빠르게 차오르고 더 크게 다칩니다.'][diff] + (b ? ` 최고 기록 ${fmt(b)}` : ''); }
 document.querySelectorAll('#diff button').forEach((b, i) => b.onclick = () => { diff = i; ls('emberwick-diff', i); showDiff(); });
 { const d = ls('emberwick-diff'); if (d !== null && DIFF[d]) diff = +d; }
 const now = new Date(), daily = now.getFullYear() * 10000 + (now.getMonth() + 1) * 100 + now.getDate();
 $('#play').onclick = () => { if (paused) start(0, false); else if (room) room.host && hostStart(daily); else start(daily); }; $('#rand').onclick = () => { const s = Math.random() * 1e9 | 0; if (room) room.host && hostStart(s); else start(s); };
 $('#name').value = ls('emberwick-name') || ''; $('#mk').onclick = () => enter(); $('#jn').onclick = () => { const c = cleanCode($('#codeIn').value); if (c.length == 5) enter(c); else $('#coopMsg').textContent = '방 코드 5자리를 입력해 주세요.'; }; $('#codeIn').onkeydown = e => { if (e.key == 'Enter') $('#jn').click(); };
+{ const q = new URLSearchParams(location.search), sd = +q.get('seed'), t = +q.get('t'); if (Number.isInteger(sd) && sd > 0 && sd < 1e9 && t > 0 && t < 1e5) { duel = { seed: sd, t, d: clamp(+q.get('d') | 0, 0, 2) }; $('#duel').textContent = `친구의 산에 도전 (${DIFF[duel.d].n} ${fmt(t)})`; $('#duel').onclick = () => { diff = duel.d; start(duel.seed); }; } } $('#share').onclick = share;
 $('#lv').onclick = () => { closeRoom('방에서 나왔습니다.'); };
 $('#cp').onclick = async () => { const u = new URL(location.href); u.searchParams.set('room', room.code); u.hash = ''; try { await navigator.clipboard.writeText(u.href); $('#cp').textContent = '복사했습니다'; } catch { prompt('이 주소를 친구에게 보내세요', u.href); } setTimeout(() => $('#cp').textContent = '초대 링크 복사', 1800); };
 { const c = cleanCode(new URLSearchParams(location.search).get('room')); if (c.length == 5) { $('#codeIn').value = c; $('#coop').open = true; $('#coopMsg').textContent = '초대를 받았습니다. 이름을 적고 들어가기를 누르세요.'; } } $('#back').onclick = () => { start(0, false); die('불씨를 거두었습니다.'); }; $('#pauseB').onclick = () => showMenu('일시정지');
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode == 'play' && !isT) showMenu('일시정지'); });
 addEventListener('blur', () => { if (mode == 'play') showMenu('일시정지'); });
-addEventListener('keydown', e => { if (e.target.tagName == 'INPUT') return; if (e.code == 'KeyQ' && !e.repeat) ping(); if (mode == 'play' && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = 1; if (e.code == 'Space' && mode == 'play') G.jumpBuf = .15; if (/^Digit[1234]$/.test(e.code)) G.pick && mode == 'play' ? choose(+e.code[5] - 1) : use(+e.code[5] - 1); if (e.code == 'KeyM') { if (snd) snd.mute = !snd.mute; say(snd?.mute ? '소리 끔' : '소리 켬', 1); } if (e.code == 'Escape' && mode == 'play') showMenu('일시정지'); });
+addEventListener('keydown', e => { if (e.target.tagName == 'INPUT') return; if (e.code == 'KeyQ' && !e.repeat) ping(); if (mode == 'play' && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = 1; if (/^Shift/.test(e.code) && mode == 'play') tog = SET.tog && !tog; if (e.code == 'Space' && mode == 'play') G.jumpBuf = .15; if (/^Digit[1234]$/.test(e.code)) G.pick && mode == 'play' ? choose(+e.code[5] - 1) : use(+e.code[5] - 1); if (e.code == 'KeyM') { if (snd) snd.mute = !snd.mute; say(snd?.mute ? '소리 끔' : '소리 켬', 1); } if (e.code == 'Escape' && mode == 'play') showMenu('일시정지'); });
 addEventListener('keyup', e => keys[e.code] = 0);
 let mGrab = false, tGrab = false, tHelp = false, st = { x: 0, y: 0 };
-ren.domElement.addEventListener('mousedown', e => { if (mode != 'play' || isT) return; if (!document.pointerLockElement) lock(); if (e.button == 0) mGrab = true; }); addEventListener('mouseup', () => mGrab = false);
-let lookT = 0; const look = (dx, dy, k) => { lookT = 1.6; yaw -= dx * k; pitch = clamp(pitch + dy * k, -1.15, 1.2); };
+ren.domElement.addEventListener('mousedown', e => { if (mode != 'play' || isT) return; if (!document.pointerLockElement) lock(); if (e.button == 0) { mGrab = true; tog = SET.tog && !tog; } }); addEventListener('mouseup', () => mGrab = false);
+let lookT = 0; const look = (dx, dy, k) => { lookT = 1.6; k *= SET.sens; yaw -= dx * k; pitch = clamp(pitch + dy * k * (SET.inv ? -1 : 1), -1.15, 1.2); };
 addEventListener('mousemove', e => { if (mode == 'play' && !isT && (document.pointerLockElement || e.buttons)) look(e.movementX, e.movementY, .0024); });
 addEventListener('contextmenu', e => e.preventDefault()); addEventListener('wheel', e => { if (mode == 'play') dist = clamp(dist + e.deltaY * .005, 3.5, 11); });
 const cv = ren.domElement; let lp = null; cv.addEventListener('pointerdown', e => { if (e.pointerType != 'mouse') { lp = { id: e.pointerId, x: e.clientX, y: e.clientY }; cv.setPointerCapture(e.pointerId); } });
 cv.addEventListener('pointermove', e => { if (lp?.id == e.pointerId && mode == 'play') { look(e.clientX - lp.x, e.clientY - lp.y, .006); lp.x = e.clientX; lp.y = e.clientY; } }); cv.addEventListener('pointerup', () => lp = null); cv.addEventListener('pointercancel', () => lp = null);
 const stick = $('#stick'), knob = stick.firstElementChild, sm = e => { const r = stick.getBoundingClientRect(); let x = (e.clientX - r.left - 62) / 48, y = (e.clientY - r.top - 62) / 48; const l = Math.max(1, Math.hypot(x, y)); st = { x: x / l, y: -y / l }; knob.style.transform = `translate(${st.x * 40}px,${-st.y * 40}px)`; }, se = () => { st = { x: 0, y: 0 }; knob.style.transform = ''; };
 stick.onpointerdown = e => { stick.setPointerCapture(e.pointerId); sm(e); }; stick.onpointermove = e => { if (stick.hasPointerCapture(e.pointerId)) sm(e); }; stick.onpointerup = stick.onpointercancel = se;
-const gb = $('#bGrab'); gb.onpointerdown = e => { gb.setPointerCapture(e.pointerId); tGrab = true; gb.classList.add('on'); }; gb.onpointerup = gb.onpointercancel = () => { tGrab = false; gb.classList.remove('on'); }; $('#bJump').onpointerdown = () => { if (mode == 'play') G.jumpBuf = .15; };
+const gb = $('#bGrab'); gb.onpointerdown = e => { gb.setPointerCapture(e.pointerId); tGrab = true; tog = SET.tog && !tog; gb.classList.add('on'); }; gb.onpointerup = gb.onpointercancel = () => { tGrab = false; if (!tog) gb.classList.remove('on'); }; $('#bJump').onpointerdown = () => { if (mode == 'play') G.jumpBuf = .15; };
 { const h = $('#bHelp'); h.onpointerdown = e => { h.setPointerCapture(e.pointerId); tHelp = true; h.classList.add('on'); }; h.onpointerup = h.onpointercancel = () => { tHelp = false; h.classList.remove('on'); }; $('#bPing').onpointerdown = ping; }
 document.querySelectorAll('#items button').forEach(b => b.onclick = () => use(+b.dataset.i));
-function readInput() { if (mode == 'menu') { inp.x = inp.y = 0; inp.grab = !!G.n; return; } if (window.__bot) return window.__bot(G, inp); inp.x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + st.x; inp.y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + st.y; const l = Math.hypot(inp.x, inp.y); if (l > 1) { inp.x /= l; inp.y /= l; } inp.grab = !!(mGrab || tGrab || keys.ShiftLeft || keys.ShiftRight); }
+function readInput() { if (mode == 'menu') { inp.x = inp.y = 0; inp.grab = !!G.n; return; } if (window.__bot) return window.__bot(G, inp); inp.x = (keys.KeyD || keys.ArrowRight ? 1 : 0) - (keys.KeyA || keys.ArrowLeft ? 1 : 0) + st.x; inp.y = (keys.KeyW || keys.ArrowUp ? 1 : 0) - (keys.KeyS || keys.ArrowDown ? 1 : 0) + st.y; const l = Math.hypot(inp.x, inp.y); if (l > 1) { inp.x /= l; inp.y /= l; } inp.x += pad.x; inp.y += pad.y; { const q = Math.hypot(inp.x, inp.y); if (q > 1) { inp.x /= q; inp.y /= q; } } inp.grab = pad.grab || (SET.tog ? tog : !!(mGrab || tGrab || keys.ShiftLeft || keys.ShiftRight)); }
+// gamepad: left stick move, right stick look, triggers or shoulders hold, A jump, X help, Y call, d-pad tools
+const pad = { x: 0, y: 0, grab: false, b: [], help: false };
+function readPad(dt) { const g = [...(navigator.getGamepads?.() || [])].find(g => g?.connected && g.mapping == 'standard'); if (!g) { pad.x = pad.y = 0; pad.grab = pad.help = false; pad.b = []; return; }
+  const dz = v => Math.abs(v) < .16 ? 0 : (v - Math.sign(v) * .16) / .84, on = g.buttons.map(b => b.pressed || b.value > .4), hit = i => on[i] && !pad.b[i]; pad.x = dz(g.axes[0]); pad.y = -dz(g.axes[1]); pad.grab = [4, 5, 6, 7].some(i => on[i]); pad.help = !!on[2];
+  if (mode == 'play') { const lx = dz(g.axes[2]), ly = dz(g.axes[3]); if (lx || ly) look(lx * Math.abs(lx), ly * Math.abs(ly), dt * 3.4); if (hit(0)) G.jumpBuf = .15; if (hit(3)) ping(); if (G.pick) { if (hit(14)) choose(0); else if (hit(15)) choose(1); } else [14, 12, 15, 13].forEach((b, i) => hit(b) && use(i)); if (hit(9)) showMenu('일시정지'); }
+  else if (mode == 'menu' && (hit(9) || hit(0)) && !$('#play').disabled) $('#play').click(); pad.b = on; }
 
 /* ---------- frame ---------- */
 const rockM = new THREE.Group(); scene.add(rockM);
@@ -462,9 +489,12 @@ function skyFx(dt, T) {
 // picture quality: drops by itself when the frame rate does
 const Q = ['자동', '높음', '낮음']; let qMode = clamp(+ls('emberwick-q') || 0, 0, 2), qLv = 0, slow = 0, frames = 0;
 function setQ(l) { qLv = l; ren.setPixelRatio(Math.min(devicePixelRatio, [isT ? 1.35 : 1.6, 1.1, .8][l])); sun.castShadow = l < 2; rockMat.u.det.value = l < 2 ? 1 : 0; size(); }
+for (const [id, k] of [['#sSens', 'sens'], ['#sMus', 'music'], ['#sFx', 'fx']]) { $(id).value = SET[k]; $(id).oninput = e => { SET[k] = +e.target.value; applySet(true); }; }
+for (const [id, k] of [['#sInv', 'inv'], ['#sTog', 'tog']]) { $(id).checked = SET[k]; $(id).onchange = e => { SET[k] = e.target.checked; applySet(true); }; } applySet();
 function pickQ(i) { qMode = i; ls('emberwick-q', i); $('#q').textContent = '화질: ' + Q[i]; setQ(i == 2 ? 2 : 0); slow = frames = 0; }
 function watchQ(ms) { if (qMode || document.hidden || mode != 'play' || ms > 400) return; slow += ms; if (++frames < 90) return; const avg = slow / frames; slow = frames = 0; if (avg > 27 && qLv < 2) setQ(qLv + 1); }
 function effects(dt, T) {
+  moth.visible = !!G.moth && mode != 'menu'; if (moth.visible) { const m = G.moth; moth.position.set(m.x, m.y, m.z); moth.rotation.y = Math.atan2(G.x - m.x || Math.sin(G.face), G.z - m.z || Math.cos(G.face)); const f = Math.sin(T * (m.on ? 34 : 17)) * .85; wings[0].rotation.z = f; wings[1].rotation.z = -f; }
   ambience(); const f = Math.floor(G.walk / Math.PI); if (f != foot) { foot = f; if (mode == 'play' && G.ground && !G.n) { sfx('step'); if (G.ground) puff(G.x, G.y + .05, G.z, 1, 0xd8cbb8, .6); } }
   puffs.forEach(m => { if (m.life > 0) { m.life -= dt * 1.7; m.position.addScaledVector(m.v, dt); m.scale.setScalar(.3 + (1 - m.life) * .6); m.material.opacity = Math.max(0, m.life) * .5; } });
   crumbs.forEach(c => { const s = c.st; c.mesh.visible = s < 3; c.mesh.position.y = c.top - (s > 1.5 ? (s - 1.5) ** 2 * 9 : 0); c.mesh.rotation.y = c.a + (s > 0 && s < 1.5 ? Math.sin(T * 60) * .025 : 0); });
@@ -508,7 +538,7 @@ function render(dt, T) {
 }
 let baseFov = 62; function size() { ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = baseFov = cam.aspect < 1 ? 74 : 62; cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
 let last = performance.now(), acc = 0; const DT = 1 / 90;
-function loop(t) { watchQ(t - last); const dt = Math.min(.1, (t - last) / 1000); last = t; const go = () => mode == 'play' || (mode == 'menu' && paused && room && running); if (go()) { acc += dt; while (acc >= DT && go()) { readInput(); step(DT); acc -= DT; } } render(dt, t / 1000); requestAnimationFrame(loop); }
+function loop(t) { watchQ(t - last); const dt = Math.min(.1, (t - last) / 1000); readPad(dt); last = t; const go = () => mode == 'play' || (mode == 'menu' && paused && room && running); if (go()) { acc += dt; while (acc >= DT && go()) { readInput(); step(DT); acc -= DT; } } render(dt, t / 1000); requestAnimationFrame(loop); }
 document.querySelectorAll('#who button').forEach((b, i) => b.onclick = () => { ls('emberwick-who', i); pick(i); });
 const pick = i => { document.querySelectorAll('#who button').forEach((b, k) => b.setAttribute('aria-pressed', k == i)); setTimeout(() => { if (!room?.open) return; if (room.host) roster(); else room.send({ k: 'me', name: myName(), who, c: tint, to: 0 }); }); return setHero(i).catch(() => say('캐릭터를 불러오지 못했습니다', 3)); };
 $('#q').onclick = () => pickQ((qMode + 1) % 3); pickQ(qMode); $('#play').disabled = $('#rand').disabled = true; $('#play').textContent = '모델 불러오는 중…';
@@ -518,4 +548,4 @@ try {
   build(daily); reset(); $('#play').disabled = $('#rand').disabled = false; showMenu(); requestAnimationFrame(loop);
 } catch (e) { console.error(e); $('#play').textContent = '불러오지 못했습니다. 새로고침해 주세요'; }
 // small hook for automated play-testing
-window.__ember = { get level() { return level; }, get chests() { return chests; }, get snd() { return snd; }, get q() { return qLv; }, setQ, get tint() { return tint; }, get got() { return got; }, skyAt, get room() { return room; }, get pals() { return pals; }, get daily() { return daily; },  ren, setHero,  get G() { return G; }, get solids() { return solids; }, get camps() { return camps; }, field, normal, floorAt, roomy, surface, caves, get crumbs() { return crumbs; }, get drafts() { return drafts; }, get pickups() { return pickups; }, get mode() { return mode; }, start, showMenu, use, H, sim(n) { for (let i = 0; i < n && mode == 'play'; i++) { readInput(); step(DT); } }, view(y, p, d) { yaw = y; pitch = p; dist = d; } };
+window.__ember = { get level() { return level; }, get chests() { return chests; }, SET, chart, get pad() { return pad; }, get snd() { return snd; }, get q() { return qLv; }, setQ, get tint() { return tint; }, get got() { return got; }, skyAt, get room() { return room; }, get pals() { return pals; }, get daily() { return daily; },  ren, setHero,  get G() { return G; }, get solids() { return solids; }, get camps() { return camps; }, field, normal, floorAt, roomy, surface, caves, get crumbs() { return crumbs; }, get drafts() { return drafts; }, get pickups() { return pickups; }, get mode() { return mode; }, start, showMenu, use, H, sim(n) { for (let i = 0; i < n && mode == 'play'; i++) { readInput(); step(DT); } }, view(y, p, d) { yaw = y; pitch = p; dist = d; } };

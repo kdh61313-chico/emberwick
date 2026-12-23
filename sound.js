@@ -14,9 +14,11 @@ export class Sound {
     this.echo = c.createConvolver(); this.echo.buffer = ir; const wet = c.createGain(); wet.gain.value = .3; this.echo.connect(wet).connect(this.out);
     this.fx = c.createGain(); this.fx.connect(this.out); const send = c.createGain(); send.gain.value = .25; this.fx.connect(send).connect(this.echo);
     this.mus = c.createGain(); this.mus.gain.value = .55; this.mus.connect(this.out); this.mus.connect(this.echo);
-    const bed = (type, q) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; f.type = type; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.out); s.start(); return { f: f.frequency, g: g.gain }; };
+    this.amb = c.createGain(); this.amb.connect(this.out);
+    const bed = (type, q) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; f.type = type; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.amb); s.start(); return { f: f.frequency, g: g.gain }; };
     this.wind = bed('bandpass', .7); this.rain = bed('highpass', .2); this.rain.f.value = 2600; this.deep = bed('lowpass', 2); this.deep.f.value = 90; this.next = c.currentTime + .3; this.beat = 0; this.heart = 0;
   }
+  volume(music, fx) { const t = this.c.currentTime; this.mus.gain.setTargetAtTime(.55 * music, t, .05); this.fx.gain.setTargetAtTime(fx, t, .05); this.amb.gain.setTargetAtTime(fx, t, .05); }
   tone(m, d, v, { type = 'sine', to = 0, at = 0, bus = this.fx, att = .006, cut = 0 } = {}) { const c = this.c, t = (this.when ?? c.currentTime) + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(m, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + d); let n = o; if (cut) { n = c.createBiquadFilter(); n.frequency.setValueAtTime(cut, t); n.frequency.exponentialRampToValueAtTime(Math.max(200, cut * .3), t + d); o.connect(n); } n.connect(g).connect(bus); o.start(t); o.stop(t + d + .03); }
   noise(d, v, f, { q = 1, to = 0, at = 0, type = 'bandpass', att = .002, bus = this.fx } = {}) { v *= 3.2; const c = this.c, t = (this.when ?? c.currentTime) + at, s = c.createBufferSource(), b = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + d); s.connect(b).connect(g).connect(bus); s.start(t, R() * 1.5); s.stop(t + d + .03); }
   chime(ns, gap, d, v) { ns.forEach((n, i) => { this.tone(mtof(n), d, v, { at: i * gap }); this.tone(mtof(n) * 2.76, d * .35, v * .3, { at: i * gap }); }); }
@@ -33,6 +35,9 @@ export class Sound {
       case 'crack': [0, .09, .26].forEach(at => this.noise(.06, .7, 1500 * j, { q: 1.4, to: 600, at })); break;
       case 'fall': for (let i = 0; i < 7; i++) this.noise(.2, .4, 200 + R() * 500, { q: .8, at: i * .07 * R() * 2, to: 120 }); break;
       case 'tick': [0, .22, .44].forEach(at => { this.noise(.08, .5, 380, { q: 4, at }); this.tone(190, .09, .2, { at, to: 140 }); }); break;
+      case 'flap': for (let i = 0; i < 5; i++) this.noise(.05, .12, 700 * j, { q: 1.5, at: i * .06, to: 400 }); break;
+      case 'latch': this.noise(.3, .3, 1800, { q: 3, to: 500 }); this.tone(233, .5, .13, { type: 'triangle', to: 196 }); break;
+      case 'shoo': this.noise(.25, .4, 600, { q: .8, to: 2400, att: .03 }); this.chime([74, 81], .06, .5, .1); break;
       case 'get': this.chime([76, 83], .07, .5, .13); break;
       case 'spark': this.chime([74, 78, 81, 86], .07, .9, .12); break;
       case 'camp': this.noise(.9, .3, 400, { q: .5, to: 1500, att: .15 }); this.chime([62, 66, 69, 74], .11, 1.5, .14); break;
