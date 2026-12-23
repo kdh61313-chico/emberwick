@@ -18,7 +18,7 @@
     <button data-i="0"><kbd>1</kbd>기름병<b></b></button><button data-i="1"><kbd>2</kbd>쉼못<b></b></button><button data-i="2"><kbd>3</kbd>빛실<b></b></button><button data-i="3"><kbd>4</kbd>낙하산<b></b></button>
   </div>
   <button id="shotB">사진</button><button id="pauseB" aria-label="일시정지">Ⅱ</button>
-  <div id="msg" role="status"></div><div id="team"></div><div id="hint"></div><button id="act" hidden></button><div id="pick" hidden></div>
+  <div id="msg" role="status"></div><div id="team"></div><div id="toast" role="status"></div><div id="hint"></div><button id="act" hidden></button><div id="pick" hidden></div>
 </div>
 <div id="touch" hidden><div id="stick"><i></i></div><button id="bGrab">잡기</button><button id="bJump">점프</button><button id="bHelp">돕기</button><button id="bPing"><span class="co1">여기!</span><span class="so1">반디</span></button><button id="bCheer">환호</button></div>
 <main id="menu"><section>
@@ -31,6 +31,7 @@
     <label>시점 감도 <input id="sSens" type="range" min=".3" max="2.5" step=".05"></label><label>음악 <input id="sMus" type="range" min="0" max="1" step=".05"></label><label>효과음 <input id="sFx" type="range" min="0" max="1" step=".05"></label>
     <label><input id="sInv" type="checkbox"> 시점 위아래 반전</label><label><input id="sTog" type="checkbox"> 잡기를 한 번 눌러 켜고 끄기</label><button id="q"></button> <button id="full" hidden>전체 화면</button> <button id="install" hidden>앱으로 설치</button>
     <p class="tip">게임패드: 왼쪽 스틱 이동, 오른쪽 스틱 시점, 트리거 잡기, A 점프, X 돕기, Y 위치 알리기, 십자키 도구, B 행동, 스틱 누르기 앉기와 환호</p></details>
+  <details id="wish" open><summary>오늘의 부탁 <span id="wishN"></span></summary><ul id="wishes"></ul></details>
   <details id="stars"><summary>별지도 <span id="mapN"></span></summary><canvas id="map" aria-label="지금까지 켠 별"></canvas><div class="row"><button id="mapP" aria-label="이전 별자리">◀</button><b id="mapT"></b><button id="mapX" aria-label="다음 별자리">▶</button></div><p id="mapI" role="status"></p><div class="row"><button id="mapO">기록 내보내기</button><button id="mapG">가져오기</button></div></details>
   <details id="book"><summary>훈장 <span id="badgeN"></span></summary><ul id="badges"></ul><p>등불빛</p><div id="lights"></div></details>
   <details id="coop"><summary>친구와 함께 오르기 (최대 4명)</summary>
