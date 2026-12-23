@@ -26,6 +26,7 @@
   <div id="who" class="seg" role="group" aria-label="캐릭터"><button>길잡이</button><button>마법사</button><button>기사</button><button>전사</button></div><br>
   <div id="diff" class="seg" role="group" aria-label="난이도"><button>산책</button><button>모험</button><button>폭풍</button></div><p id="best"></p>
   <div class="row"><button id="play">오늘의 산 오르기</button><button id="rand" class="alt">무작위 산</button><button id="back" class="alt" hidden>마지막 화로로</button></div>
+  <details id="book"><summary>훈장 <span id="badgeN"></span></summary><ul id="badges"></ul><p>등불빛</p><div id="lights"></div></details>
   <details id="coop"><summary>친구와 함께 오르기 (최대 4명)</summary>
     <div id="coopForm"><label>이름 <input id="name" maxlength="10" autocomplete="off" placeholder="등불지기"></label><button id="mk">방 만들기</button>
       <div><label>방 코드 <input id="codeIn" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="jn">들어가기</button></div></div>
@@ -33,6 +34,7 @@
     <p id="coopMsg" role="status"></p><p class="tip">아래에 있는 동료를 끌어올리고, 꺼진 동료를 다시 켜 주세요. 모두 정상에 모여야 별이 켜집니다. 연결된 사람끼리는 서로의 IP 주소가 전달되니 아는 사람과 즐기세요.</p></details>
   <dl id="keysD"><dt>WASD</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>절벽 붙잡기</dd><dt>Space</dt><dd>점프 · 절벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 낙하산(활공)</dd><dt>E / Q</dt><dd>동료 돕기 / 위치 알리기 (함께 오를 때)</dd><dt>Esc / M</dt><dd>일시정지 / 소리</dd></dl>
   <dl id="keysT"><dt>왼쪽 스틱</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>오른쪽 드래그</dt><dd>시점</dd><dt>잡기 누르기</dt><dd>절벽 붙잡기</dd><dt>점프</dt><dd>절벽에서는 위로 도약</dd></dl>
+<button id="q"></button>
 <p id="credit">3D 모델: <a href="https://kaylousberg.com" target="_blank" rel="noopener">KayKit · Kay Lousberg</a> (CC0)</p>
 </section></main>
 <script type="module" src="game.js"></script>
