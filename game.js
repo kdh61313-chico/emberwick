@@ -3,7 +3,8 @@
 import * as THREE from 'three';
 import { props, loadProps, loadCharacter, propMesh, Instances } from './assets.js';
 import { Room, cleanCode } from './net.js';
-import { H, shape, rock, meshes, caves, ledge, rockMaterial } from './terrain.js';
+import { Sound } from './sound.js';
+import { H, shape, rock, meshes, caves, spires, ledge, rockMaterial } from './terrain.js';
 const $ = s => document.querySelector(s), LIM = 140;
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), lerp = (a, b, t) => a + (b - a) * t;
 const ZONES = [
@@ -87,7 +88,7 @@ function gear(body, hat) { const l = propMesh('lantern_standing', .42, true); l.
 function dress() { lampM = gear(body, hat); setTint(+ls('emberwick-tint') || 0); }
 
 /* ---------- level ---------- */
-let solids = [], moving, pickups, vents, ribbons, camps, drafts, crumbs, level = null, seed = 1, rnd;
+let chests = [], solids = [], moving, pickups, vents, ribbons, camps, drafts, crumbs, level = null, seed = 1, rnd;
 const rng = s => () => { s = s + 0x6D2B79F5 | 0; let t = Math.imul(s ^ s >>> 15, 1 | s); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const hash = (a, b, c = 0) => { const v = Math.sin(a * 127.1 + b * 311.7 + c * 74.7) * 43758.5453; return v - Math.floor(v); };
 const ROCK = [0x93a08a, 0xd29a63, 0x9db4d8, 0x8a72b8], TOP = [0x6fa53a, 0xd9ac58, 0xf2f7ff, 0xb9a6ea], up = new THREE.Vector3(0, 1, 0);
@@ -100,6 +101,14 @@ const rockMat = rockMaterial(ROCK, [0x33505a, 0x6b3a2c, 0x3d5688, 0x2e2358], TOP
 function surface(a, y) { // walk in from outside at bearing a: the cliff point there and its normal
   let r = 92; const s = Math.sin(a), c = Math.cos(a); for (; r > 4; r -= .4) if (rock(s * r, y, c * r) < .15) break; const p = { x: s * r, y, z: c * r, r, a }; p.n = normal(p.x, y, p.z, .6); return p; }
 function floorAt(x, y, z, deep = 9) { for (let d = 0; d < deep; d += .12) if (field(x, y - d, z) < .06) return y - d; return null; }
+// relics: each chest offers one of two, kept until the end of the climb
+const BOONS = [['이끼 장갑', '절벽을 탈 때 빛이 덜 닳습니다'], ['깃털 망토', '떨어져도 절반만 다칩니다'], ['긴 심지', '기름이 절반만 줄어듭니다'], ['바람 장화', '더 높이 뜁니다'], ['밀랍 외투', '비와 서리에 지치지 않습니다'], ['별 조각', '쉴 때 빛이 훨씬 빨리 찹니다']];
+const beamG = new THREE.CylinderGeometry(.12, .5, 26, 10, 1, true).translate(0, 13.5, 0), beamM = new THREE.MeshBasicMaterial({ color: 0xffd36a, transparent: true, opacity: .2, side: THREE.DoubleSide, depthWrite: false, fog: false, blending: THREE.AdditiveBlending });
+const has = i => G.boons.includes(i);
+function chestStep() { if (G.pick) return; const c = chests.find(c => !G.open.has(c) && Math.abs(c.y - G.y) < 1.6 && Math.hypot(c.x - G.x, c.z - G.z) < 1.7); if (!c || !G.ground) return;
+  const l = c.c.filter(i => !has(i)); while (l.length < 2 && l.length < BOONS.length - G.boons.length) l.push(BOONS.findIndex((b, i) => !has(i) && !l.includes(i))); G.open.add(c); c.beam.visible = false; sfx('chest'); puff(c.x, c.y + .6, c.z, 9, 0xffe08a, 3); if (!l.length) return; G.pick = l; pickUI(); }
+function pickUI() { const e = $('#pick'); e.hidden = !G.pick; if (!G.pick) return; e.replaceChildren(...G.pick.map((i, k) => { const b = document.createElement('button'), h = document.createElement('b'), p = document.createElement('span'), q = document.createElement('kbd'); q.textContent = k + 1; h.append(q, BOONS[i][0]); p.textContent = BOONS[i][1]; b.append(h, p); b.onclick = () => choose(k); return b; })); }
+function choose(k) { const i = G.pick?.[k]; if (i === undefined) return; G.boons.push(i); G.pick = null; pickUI(); say('유물: ' + BOONS[i][0], 2); sfx('get'); }
 function build(s) {
   seed = s; rnd = rng(s); if (level) { scene.remove(level); level.traverse(o => { if (o.isInstancedMesh) o.dispose(); else if (o.userData.rock) o.geometry.dispose(); }); }
   level = new THREE.Group(); scene.add(level); solids = []; moving = []; pickups = []; vents = []; ribbons = []; camps = []; drafts = []; crumbs = []; pegs.length = 0; level.torches = [];
@@ -112,7 +121,9 @@ function build(s) {
       if (p && p[1] - last > 4.5) { last = p[1]; level.trail.push({ x: p[0], y: p[1], z: p[2], a }); continue; }
       if (y - last < 8) continue; side = -side;
       for (const o of [2.7, -2.7, 4, -4]) { const e = a + side * o / Math.max(6, surface(a, y).r), q = surface(e, y), x = q.x + Math.sin(e) * .7, z = q.z + Math.cos(e) * .7; if (rock(x + Math.sin(e), y + 1.6, z + Math.cos(e)) < .6) continue; ledge(x, y, z); const g = floorAt(x, y + 1, z, 2.5); if (g === null || !roomy(x, g + .1, z)) continue; last = y; level.trail.push({ x, y: g, z, a: e, grown: true }); break; } } }
-  level.add(meshes(rockMat));
+  const perches = spires.filter(p => p.tower).flatMap(({ b: [x, y, z] }) => { const g = floorAt(x, y + 5, z, 9); if (g === null || g > H - 12) return []; ledge(x, g, z, 2.3, 2.3); return [[x, g, z]]; });
+  level.add(meshes(rockMat)); chests = [];
+  perches.forEach(([x, y, z], i) => { const g = floorAt(x, y + 1, z, 3); if (g === null || !roomy(x, g + .1, z)) return; const o = propMesh('chest_gold', 1.05), beam = new THREE.Mesh(beamG, beamM), a = Math.atan2(x, z); const m = new THREE.Group(); m.add(o, beam); m.rotation.y = a; place(m, x, g - .04, z); const k = hash(seed % 9973, i, 7) * BOONS.length | 0; chests.push({ x, y: g, z, m, beam, c: [k, (k + 1 + (hash(seed % 9973, i, 8) * (BOONS.length - 1) | 0)) % BOONS.length] }); });
   // standing places: sampled all over the mountain, sorted by zone
   const spots = [[], [], [], []];
   for (let i = 0; i < 5200; i++) { const y = 3 + rnd() * (H - 8), c = surface(rnd() * 6.283, y); if (c.r < 6) continue; const x = c.x - Math.sin(c.a) * (.9 + rnd() * 2), z = c.z - Math.cos(c.a) * (.9 + rnd() * 2), g = floorAt(x, y + 5, z, 10); if (g === null || rock(x, g + 1.2, z) < .9 || rock(x, g + 5.2, z) < .3) continue; const n = normal(x, g, z, .5); if (n.y > .82) spots[zoneOf(g)].push({ x, y: g, z, a: c.a }); }
@@ -177,8 +188,8 @@ const inp = { x: 0, y: 0, jump: false, grab: false }, keys = {};
 let diff = 1, ghostRun = null, shake = 0; const DIFF = [{ n: '산책', ink: 0, dmg: .5 }, { n: '모험', ink: 1, dmg: 1 }, { n: '폭풍', ink: 1.8, dmg: 1.25 }];
 const white = new THREE.Color(0xffffff); let G, mode = 'menu', yaw = 0, pitch = .12, dist = 6, bestKey = 'emberwick-peak';
 function reset() {
-  G = { x: 0, y: 1, z: 84, vx: 0, vy: 0, vz: 0, n: null, oil: 100, sta: 100, t: 0, ink: -9, hold: 0, camp: 0, ground: null, face: Math.PI, mv: null, items: [1, 2, 1, 1], d: diff, hat: false, down: 0, rev: 0, helping: 0, helpCd: 0, sparks: 0, rec: [], draft: null, cool: 0, falls: 0, wind: 0, rock: null, rockT: 6, zone: -1, jumpBuf: 0, coyote: 0, peak: 0, sky: 0, dry: true, used: false, hurts: 0, tumble: 0, hang: 0, landed: 0, sy: null, hurt: 0, walk: 0 };
-  yaw = 0; pitch = .12; pickups.forEach(p => { p.got = false; p.m.visible = true; }); ribbons.forEach(r => level.remove(r.m)); ribbons.length = 0; pegs.forEach(p => level.remove(p.m)); pegs.length = 0; close = null; G.y = floorAt(0, 6, 84, 14) ?? 1; crumbs.forEach(c => { c.st = 0; c.off = false; }); ghostRun = room ? null : store.ghost(); starM.emissive.set(0x222a44); starM.color.set(0x8890a8); starGlow.material.opacity = .12; starGlow.scale.setScalar(14);
+  G = { x: 0, y: 1, z: 84, vx: 0, vy: 0, vz: 0, n: null, oil: 100, sta: 100, t: 0, ink: -9, hold: 0, camp: 0, ground: null, face: Math.PI, mv: null, items: [1, 2, 1, 1], d: diff, hat: false, down: 0, rev: 0, helping: 0, helpCd: 0, sparks: 0, rec: [], draft: null, cool: 0, falls: 0, wind: 0, rock: null, rockT: 6, zone: -1, jumpBuf: 0, coyote: 0, peak: 0, sky: 0, dry: true, used: false, boons: [], open: new Set(), pick: null, hurts: 0, tumble: 0, hang: 0, landed: 0, sy: null, hurt: 0, walk: 0 };
+  yaw = 0; pitch = .12; pickups.forEach(p => { p.got = false; p.m.visible = true; }); ribbons.forEach(r => level.remove(r.m)); ribbons.length = 0; pegs.forEach(p => level.remove(p.m)); pegs.length = 0; close = null; G.y = floorAt(0, 6, 84, 14) ?? 1; crumbs.forEach(c => { c.st = 0; c.off = false; }); pickUI(); chests.forEach(c => c.beam.visible = true); ghostRun = room ? null : store.ghost(); starM.emissive.set(0x222a44); starM.color.set(0x8890a8); starGlow.material.opacity = .12; starGlow.scale.setScalar(14);
 }
 const pegs = [], RAD = .34;
 const box = (b, x, y, z) => { const dx = x - b.x, dz = z - b.z, u = Math.abs(dx * b.cs - dz * b.sn) - b.hx, w = Math.abs(dx * b.sn + dz * b.cs) - b.hz, v = Math.abs(y - b.y) - b.hy; return Math.hypot(Math.max(u, 0), Math.max(v, 0), Math.max(w, 0)) + Math.min(0, Math.max(u, v, w)); };
@@ -210,9 +221,9 @@ function step(dt) {
   const z = zoneOf(G.y); if (z != G.zone) { G.zone = z; if (z > (G.seen ?? -1)) { G.seen = z; say(ZONES[z].tip, 3.5); } }
   // the ink rises, waits while you rest at a newly reached brazier
   if (G.hold > 0) G.hold -= dt; else if (G.t > 25) G.ink += dt * DIFF[G.d].ink * (.34 + z * .05 + (G.y - G.ink > 45 ? .5 : 0)); if (room) G.ink = Math.min(G.ink, H - 6);
-  weather(); if (G.down) { stepDown(dt); return; }
+  weather(); chestStep(); if (G.down) { stepDown(dt); return; }
   if (room) teamStep(dt);
-  if (G.y < H - 1.5) G.oil -= dt * .2; if (G.y < G.ink - .3) { G.oil -= dt * 28; G.hurt = Math.max(G.hurt, .7); }
+  if (G.y < H - 1.5) G.oil -= dt * (has(2) ? .1 : .2); if (G.y < G.ink - .3) { G.oil -= dt * 28; G.hurt = Math.max(G.hurt, .7); }
   G.sta = Math.min(G.sta, G.oil); if (G.oil <= 0) return room && mates().length ? fallDown() : die('불씨가 꺼졌습니다.');
   G.wind = z == 2 ? Math.max(0, Math.sin(G.t * .55) - .45) * 1.8 * (Math.sin(G.t * .17) > 0 ? 1 : -1) : 0;
   if (z == 1) { if (!G.rock && (G.rockT -= dt) < 0) { G.rock = { x: G.x, y: G.y + 24, z: G.z, v: 0 }; sfx('tick'); } }
@@ -238,8 +249,8 @@ function climb(dt, sy, cy) {
   let ux = -n.y * n.x, uy = 1 - n.y * n.y, uz = -n.y * n.z; { const h = Math.hypot(n.x, n.z); if (n.y > -.45 && h > .7) G.out = [n.x / h, n.z / h]; G.pry = Math.max(0, (G.pry || 0) - dt); G.roof = n.y < (G.roof ? -.3 : -.6) || G.pry > 0 && n.y < .1; if (G.roof) { const o = G.out || [sy, cy]; ux = o[0]; uy = 0; uz = o[1]; } } // under a roof, 'up' means out towards the lip l = Math.hypot(ux, uy, uz) || 1; ux /= l; uy /= l; uz /= l;
   if (l = Math.hypot(n.x, n.z), l > .25) G.face = Math.atan2(-n.x, -n.z); G.walk += (Math.abs(inp.x) + Math.abs(inp.y)) * dt * 8;
   const peg = pegs.some(p => Math.hypot(p.x - G.x, p.y - G.y - .7, p.z - G.z) < 1.7), rib = ribbons.some(p => p.pts.some(q => Math.hypot(q[0] - G.x, q[1] - G.y - .7, q[2] - G.z) < 1.5));
-  if (peg && !move) G.sta = Math.min(G.oil, G.sta + 26 * dt); else G.sta -= dt * (!move ? 3 : inp.y < -.3 ? 4.5 : 10.5) * (zn == 2 ? 1.25 : 1) * skyCost() * (rib ? .25 : 1) * (n.y < -.35 ? 1.25 : n.y > .3 ? .6 : 1);
-  if (G.jumpBuf > 0) { G.jumpBuf = 0; if (G.sta > 12) { G.sta -= 11; G.vy = inp.y < -.3 ? 3 : 7.6 - Math.abs(inp.x) * 1.6; const kick = inp.y < -.3 ? 5 : .7; G.vx = hx * inp.x * 5.5 + n.x * kick; G.vz = hz * inp.x * 5.5 + n.z * kick; G.n = null; G.cool = .3; sfx('jump'); return; } }
+  if (peg && !move) G.sta = Math.min(G.oil, G.sta + 26 * dt); else G.sta -= dt * (!move ? 3 : inp.y < -.3 ? 4.5 : 10.5) * (has(4) ? 1 : (zn == 2 ? 1.25 : 1) * Math.max(1, skyCost())) * Math.min(1, skyCost()) * (has(0) ? .8 : 1) * (rib ? .25 : 1) * (n.y < -.35 ? 1.25 : n.y > .3 ? .6 : 1);
+  if (G.jumpBuf > 0) { G.jumpBuf = 0; if (G.sta > 12) { G.sta -= 11; G.vy = inp.y < -.3 ? 3 : (has(3) ? 8.8 : 7.6) - Math.abs(inp.x) * 1.6; const kick = inp.y < -.3 ? 5 : .7; G.vx = hx * inp.x * 5.5 + n.x * kick; G.vz = hz * inp.x * 5.5 + n.z * kick; G.n = null; G.cool = .3; sfx('jump'); return; } }
   if (G.sta <= 0) { G.sta = 0; G.n = null; G.cool = .6; G.vx = n.x * 1.5; G.vy = 0; G.vz = n.z * 1.5; say('빛이 바닥났습니다! 평평한 곳에서 쉬면 돌아옵니다', 1.8); return; }
   if (inp.y > .3 && n.y > .12 && mantle(n)) return;
   const w = G.wind * .6, bx = G.x, by = G.y, bz = G.z; G.x += (hx * (inp.x * sp + w * hx) + ux * inp.y * sp) * dt; G.y += uy * inp.y * sp * dt; G.z += (hz * (inp.x * sp + w * hx) + uz * inp.y * sp) * dt;
@@ -257,14 +268,14 @@ function walk(wx, wz, dt) {
   if (room) for (const p of pals.values()) { if (!live(p) || p.down) continue; const dx = G.x - p.tx, dz = G.z - p.tz, d = Math.hypot(dx, dz); if (d < .62 && Math.abs(G.y - p.ty) < 1.1) { const q = (.62 - d) * 7 * dt, a = d > .01 ? Math.atan2(dx, dz) : room.id; G.vx += Math.sin(a) * q * 6; G.vz += Math.cos(a) * q * 6; } } // friends jostle
   const g = G.ground, k = 1 - Math.exp(-dt * (g ? 14 : 3.2)); G.vx = lerp(G.vx, wx * (G.hat ? 6.5 : 5), k); G.vz = lerp(G.vz, wz * 5, k); if (!g) G.vx += G.wind * dt * 2;
   if (Math.hypot(wx, wz) > .1) { let d = Math.atan2(wx, wz) - G.face; d = Math.atan2(Math.sin(d), Math.cos(d)); G.face += d * (1 - Math.exp(-dt * 14)); G.walk += dt * 11 * (g ? 1 : .2); }
-  if (g && G.down) G.peak = G.y; else if (g) { G.coyote = .12; const warm = G.camp && camps.some(c => Math.abs(c.y - G.y) < 4 && Math.hypot(c.x - G.x, c.q - G.z) < 7); if (warm && G.y > G.ink) G.oil = Math.min(100, G.oil + 14 * dt); else if (G.oil < 70 && G.y > G.ink) G.oil = Math.min(70, G.oil + 7 * dt); G.sta = Math.min(G.oil, G.sta + 34 * dt); G.peak = G.y; }
-  if (G.jumpBuf > 0 && G.coyote > 0) { G.vy = 7; G.jumpBuf = G.coyote = 0; G.ground = null; sfx('jump'); }
+  if (g && G.down) G.peak = G.y; else if (g) { G.coyote = .12; const warm = G.camp && camps.some(c => Math.abs(c.y - G.y) < 4 && Math.hypot(c.x - G.x, c.q - G.z) < 7); if (warm && G.y > G.ink) G.oil = Math.min(100, G.oil + 14 * dt); else if (G.oil < 70 && G.y > G.ink) G.oil = Math.min(70, G.oil + 7 * dt); G.sta = Math.min(G.oil, G.sta + (has(5) ? 58 : 34) * dt); G.peak = G.y; }
+  if (G.jumpBuf > 0 && G.coyote > 0) { G.vy = has(3) ? 8.4 : 7; G.jumpBuf = G.coyote = 0; G.ground = null; sfx('jump'); }
   G.draft = !g && drafts.find(d => Math.hypot(d.x - G.x, d.z - G.z) < d.r && G.y > d.y0 - 5 && G.y < d.y0 + d.h) || null;
   if (G.draft) { G.vy = Math.min(8.5, G.vy + 30 * dt); G.peak = G.y; } else G.vy = Math.max(G.hat ? -2.2 : -32, G.vy - (G.vy > 0 ? 18 : 23) * dt); if (G.hat) G.peak = G.y; G.peak = Math.max(G.peak, G.y);
   const x0 = G.x, z0 = G.z, vy = G.vy, sub = Math.ceil(Math.hypot(G.vx, G.vy, G.vz) * dt / .2) || 1; let s = null; for (let i = 0; i < sub; i++) { G.x += G.vx * dt / sub; G.y += G.vy * dt / sub; G.z += G.vz * dt / sub; const q = pushOut(); if (q && (!s || q.y > s.y)) s = q; }
   if (g && !s && G.vy <= 0 && vy > -3) { const f = field(G.x, G.y + .1, G.z); if (f < .4 && f > .02) { G.y -= Math.min(f, .1); s = { y: 1 }; pushOut(); } } // stay glued to gentle downhill
   if (g && s && s.y > .56 && Math.hypot(wx, wz) < .05 && Math.hypot(G.vx, G.vz) < 1.7 && !(G.tumble > 0) && Math.hypot(G.x - x0, G.z - z0) < .04 && rock(x0, G.y + .72, z0) > .24) { G.x = x0; G.z = z0; G.vx = G.vz = 0; } // firm footing: resting on a slope never creeps
-  G.ground = null; if (s && s.y > .56 && vy <= .5) { G.ground = s; if (!g && vy < -2) { const f = G.peak - G.y; puff(G.x, G.y + .1, G.z, Math.min(9, -vy | 0), 0xd8cbb8); G.hat = false; G.landed = -vy; if (f > 5) { hurt(Math.min(40, (f - 5) * 4), '쿵!'); G.tumble = Math.min(1.5, .45 + f * .05); const l = Math.hypot(G.vx, G.vz), a = l > 1 ? Math.atan2(G.vx, G.vz) : Math.atan2(s.x, s.z) , q = Math.min(7, 2.5 + f * .2); G.vx = Math.sin(a) * q; G.vz = Math.cos(a) * q; } else if (vy < -3) sfx('land'); } G.peak = G.y; G.vy = -.5; }
+  G.ground = null; if (s && s.y > .56 && vy <= .5) { G.ground = s; if (!g && vy < -2) { const f = G.peak - G.y; puff(G.x, G.y + .1, G.z, Math.min(9, -vy | 0), 0xd8cbb8); G.hat = false; G.landed = -vy; if (f > 5) { hurt(Math.min(40, (f - 5) * 4) * (has(1) ? .5 : 1), '쿵!'); G.tumble = Math.min(1.5, .45 + f * .05); const l = Math.hypot(G.vx, G.vz), a = l > 1 ? Math.atan2(G.vx, G.vz) : Math.atan2(s.x, s.z) , q = Math.min(7, 2.5 + f * .2); G.vx = Math.sin(a) * q; G.vz = Math.cos(a) * q; } else if (vy < -3) sfx('land'); } G.peak = G.y; G.vy = -.5; }
   const e = Math.hypot(G.x, G.z); if (e > LIM) { G.x *= LIM / e; G.z *= LIM / e; }
 }
 function addTool({ i, x, y, z }) { const n = normal(x, y + .68, z, .45), a = Math.atan2(n.x, n.z), m = new THREE.Group();
@@ -392,16 +403,10 @@ async function enter(code) {
 }
 
 /* ---------- sound: everything synthesised ---------- */
-let windF, windG, inkG, ac, master, mute = false, noteT = 0;
-function audio() { if (ac) return ac.resume(); try { ac = new AudioContext(); master = ac.createGain(); master.gain.value = .35; master.connect(ac.destination);
-  const nb = ac.createBuffer(1, ac.sampleRate * 3, ac.sampleRate), nd = nb.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
-  const src = ac.createBufferSource(); src.buffer = nb; src.loop = true; windF = ac.createBiquadFilter(); windF.type = 'bandpass'; windF.Q.value = .8; windG = ac.createGain(); windG.gain.value = 0; src.connect(windF).connect(windG).connect(master); src.start();
-  const o = ac.createOscillator(); o.type = 'sawtooth'; o.frequency.value = 43; const lf = ac.createBiquadFilter(); lf.frequency.value = 130; inkG = ac.createGain(); inkG.gain.value = 0; o.connect(lf).connect(inkG).connect(master); o.start(); } catch {} }
-function tone(f, d, v = .2, type = 'sine', to = f, at = 0) { if (!ac || mute) return; const t = ac.currentTime + at, o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + .012); g.gain.exponentialRampToValueAtTime(.001, t + d); o.connect(g).connect(master); o.start(t); o.stop(t + d + .05); }
-function ambience() { if (!windG) return; const t = ac.currentTime, on = mode == 'menu' || mute ? 0 : 1, air = G.ground || G.n ? 0 : Math.min(1, Math.abs(G.vy) / 20);
-  windG.gain.setTargetAtTime(on * (.03 + G.y / H * .06 + Math.abs(G.wind) * .3 + air * .25 + (G.draft ? .15 : 0)), t, .15); windF.frequency.setTargetAtTime(320 + Math.abs(G.wind) * 500 + air * 500 + Math.sin(t * .4) * 90, t, .2); inkG.gain.setTargetAtTime(on * .35 * clamp(1 - (G.y - G.ink) / 16, 0, 1), t, .3); }
-const sfx = k => ({ hold: () => { tone(210 + Math.random() * 70, .045, .1, 'triangle', 90); tone(900 + Math.random() * 500, .02, .025, 'square', 300); }, step: () => tone(120 + Math.random() * 40, .05, .09, 'triangle', 70), crack: () => [0, .12, .3].forEach(a => tone(210, .07, .25, 'square', 70, a)), fall: () => tone(90, .6, .35, 'sawtooth', 35), spark: () => [784, 988, 1175, 1568].forEach((f, i) => tone(f, .5, .12, 'sine', f, i * .07)),  jump: () => tone(260, .18, .2, 'triangle', 480), grab: () => tone(150, .09, .25, 'triangle', 90), up: () => tone(300, .2, .15, 'triangle', 400), land: () => tone(110, .12, .3, 'sine', 60), hurt: () => tone(180, .35, .25, 'sawtooth', 70), get: () => [660, 990].forEach((f, i) => tone(f, .3, .15, 'sine', f, i * .08)), tick: () => [0, .2, .4].forEach(a => tone(1300, .06, .2, 'square', 1200, a)), camp: () => [294, 370, 440, 587].forEach((f, i) => tone(f, .9, .16, 'triangle', f, i * .11)), die: () => tone(330, 1, .25, 'triangle', 60), win: () => [294, 370, 440, 587, 740, 880].forEach((f, i) => tone(f, 2, .15, 'triangle', f, i * .16)) })[k]();
-function music(dt) { if ((noteT -= dt) > 0) return; noteT = .9 + Math.random() * 1.6; const z = G.zone < 0 ? 0 : G.zone, root = [147, 131, 165, 110][z], sc = [1, 1.2, 1.333, 1.5, 1.8, 2, 2.4]; const f = root * sc[Math.random() * 7 | 0]; tone(f, 3, .06, 'sine'); if (Math.random() < .4) tone(root / 2, 4.5, .1, 'triangle'); }
+let snd = null;
+function audio() { if (snd) return snd.c.resume(); try { snd = new Sound(new AudioContext()); } catch {} }
+const sfx = k => snd?.play(k, Math.max(0, G.zone));
+function ambience() { snd?.update({ play: mode != 'menu' && !document.hidden, y: clamp(G.y / H, 0, 1), wind: Math.abs(G.wind), air: G.ground || G.n || G.mv ? 0 : clamp(Math.abs(G.vy) / 20 + (G.draft ? .3 : 0), 0, 1), ink: DIFF[G.d].ink ? clamp(1 - (G.y - G.ink) / 18, 0, 1) : 0, rain: G.sky == 1 ? G.dry ? .4 : 1 : 0, zone: Math.max(0, G.zone), climb: !!G.n, tired: G.n || G.ground ? clamp(1 - G.sta / 28, 0, 1) : 0 }); }
 
 /* ---------- input & ui ---------- */
 let msgT = 0; function say(s, t = 2) { $('#msg').textContent = s; $('#msg').style.opacity = 1; msgT = t; }
@@ -421,7 +426,7 @@ $('#cp').onclick = async () => { const u = new URL(location.href); u.searchParam
 { const c = cleanCode(new URLSearchParams(location.search).get('room')); if (c.length == 5) { $('#codeIn').value = c; $('#coop').open = true; $('#coopMsg').textContent = '초대를 받았습니다. 이름을 적고 들어가기를 누르세요.'; } } $('#back').onclick = () => { start(0, false); die('불씨를 거두었습니다.'); }; $('#pauseB').onclick = () => showMenu('일시정지');
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode == 'play' && !isT) showMenu('일시정지'); });
 addEventListener('blur', () => { if (mode == 'play') showMenu('일시정지'); });
-addEventListener('keydown', e => { if (e.target.tagName == 'INPUT') return; if (e.code == 'KeyQ' && !e.repeat) ping(); if (mode == 'play' && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = 1; if (e.code == 'Space' && mode == 'play') G.jumpBuf = .15; if (/^Digit[1234]$/.test(e.code)) use(+e.code[5] - 1); if (e.code == 'KeyM') { mute = !mute; say(mute ? '소리 끔' : '소리 켬', 1); } if (e.code == 'Escape' && mode == 'play') showMenu('일시정지'); });
+addEventListener('keydown', e => { if (e.target.tagName == 'INPUT') return; if (e.code == 'KeyQ' && !e.repeat) ping(); if (mode == 'play' && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = 1; if (e.code == 'Space' && mode == 'play') G.jumpBuf = .15; if (/^Digit[1234]$/.test(e.code)) G.pick && mode == 'play' ? choose(+e.code[5] - 1) : use(+e.code[5] - 1); if (e.code == 'KeyM') { if (snd) snd.mute = !snd.mute; say(snd?.mute ? '소리 끔' : '소리 켬', 1); } if (e.code == 'Escape' && mode == 'play') showMenu('일시정지'); });
 addEventListener('keyup', e => keys[e.code] = 0);
 let mGrab = false, tGrab = false, tHelp = false, st = { x: 0, y: 0 };
 ren.domElement.addEventListener('mousedown', e => { if (mode != 'play' || isT) return; if (!document.pointerLockElement) lock(); if (e.button == 0) mGrab = true; }); addEventListener('mouseup', () => mGrab = false);
@@ -497,13 +502,13 @@ function render(dt, T) {
   inkMesh.position.y = G.ink; inkM.uniforms.t.value = T; inkM.uniforms.f.value.copy(fogC); star.rotation.y = T * .2; if (mode == 'win') { starGlow.material.opacity = lerp(starGlow.material.opacity, 1, dt); starGlow.scale.setScalar(lerp(starGlow.scale.x, 70, dt)); pitch = lerp(pitch, .16, dt * 1.5); yaw = lerp(yaw, .3, dt); }
   const wx = G.wind * 9; for (let i = 0; i < NP; i++) { const q = i * 3; moteP[q] += dt * (Math.sin(T + i) * .3 + wx); moteP[q + 1] += dt * (z == 2 ? -.9 : .35); moteP[q + 2] += dt * Math.cos(T + i) * .3; for (let a = 0; a < 3; a++) { const c = cam.position.getComponent(a); let r = moteP[q + a] - c; if (Math.abs(r) > 15) moteP[q + a] = c + ((r + 15) % 30 + 30) % 30 - 15; } } motes.geometry.attributes.position.needsUpdate = true; motes.material.color.set([0xbff5e6, 0xffd08a, 0xffffff, 0xff7a3a][z]);
   // hud
-  if (!menu && (hudT -= dt) < 0) { hudT = .1; $('#zone').textContent = ZONES[z].n; $('#alt').textContent = `${Math.max(0, Math.round(G.y))} / ${H}m`; $('#time').textContent = `${fmt(G.t)} · 불씨 ${G.sparks}/12${G.sky ? ' · ' + SKY[G.sky].n : ''}`; $('#oil').style.width = G.oil + '%'; $('#sta').style.width = G.sta + '%'; $('#sta').className = G.sta < 25 ? 'low' : ''; $('#staT').textContent = '빛 ' + Math.ceil(G.sta); $('#oilT').textContent = '기름 ' + Math.ceil(G.oil); $('#railMe').style.bottom = clamp(G.y / H, 0, 1) * 97 + '%'; $('#railInk').style.height = clamp(G.ink / H, 0, 1) * 100 + '%'; document.querySelectorAll('#items button').forEach((b, i) => { b.lastElementChild.textContent = G.items[i]; b.classList.toggle('none', !G.items[i]); }); }
+  if (!menu && (hudT -= dt) < 0) { hudT = .1; $('#zone').textContent = ZONES[z].n; $('#alt').textContent = `${Math.max(0, Math.round(G.y))} / ${H}m`; $('#time').textContent = `${fmt(G.t)} · 불씨 ${G.sparks}/12${G.sky ? ' · ' + SKY[G.sky].n : ''}`; $('#oil').style.width = G.oil + '%'; $('#sta').style.width = G.sta + '%'; $('#sta').className = G.sta < 25 ? 'low' : ''; $('#boons').textContent = G.boons.map(i => BOONS[i][0]).join(' · '); $('#staT').textContent = '빛 ' + Math.ceil(G.sta); $('#oilT').textContent = '기름 ' + Math.ceil(G.oil); $('#railMe').style.bottom = clamp(G.y / H, 0, 1) * 97 + '%'; $('#railInk').style.height = clamp(G.ink / H, 0, 1) * 100 + '%'; document.querySelectorAll('#items button').forEach((b, i) => { b.lastElementChild.textContent = G.items[i]; b.classList.toggle('none', !G.items[i]); }); }
   $('#vig').style.opacity = menu ? 0 : Math.max(G.hurt * .9, G.sta < 20 ? .5 : 0, G.y - G.ink < 4 ? .7 : 0);
   if ((msgT -= dt) < 0) $('#msg').style.opacity = 0; ren.render(scene, cam);
 }
 let baseFov = 62; function size() { ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = baseFov = cam.aspect < 1 ? 74 : 62; cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
 let last = performance.now(), acc = 0; const DT = 1 / 90;
-function loop(t) { watchQ(t - last); const dt = Math.min(.1, (t - last) / 1000); last = t; const go = () => mode == 'play' || (mode == 'menu' && paused && room && running); if (go()) { acc += dt; while (acc >= DT && go()) { readInput(); step(DT); acc -= DT; } music(dt); } render(dt, t / 1000); requestAnimationFrame(loop); }
+function loop(t) { watchQ(t - last); const dt = Math.min(.1, (t - last) / 1000); last = t; const go = () => mode == 'play' || (mode == 'menu' && paused && room && running); if (go()) { acc += dt; while (acc >= DT && go()) { readInput(); step(DT); acc -= DT; } } render(dt, t / 1000); requestAnimationFrame(loop); }
 document.querySelectorAll('#who button').forEach((b, i) => b.onclick = () => { ls('emberwick-who', i); pick(i); });
 const pick = i => { document.querySelectorAll('#who button').forEach((b, k) => b.setAttribute('aria-pressed', k == i)); setTimeout(() => { if (!room?.open) return; if (room.host) roster(); else room.send({ k: 'me', name: myName(), who, c: tint, to: 0 }); }); return setHero(i).catch(() => say('캐릭터를 불러오지 못했습니다', 3)); };
 $('#q').onclick = () => pickQ((qMode + 1) % 3); pickQ(qMode); $('#play').disabled = $('#rand').disabled = true; $('#play').textContent = '모델 불러오는 중…';
@@ -513,4 +518,4 @@ try {
   build(daily); reset(); $('#play').disabled = $('#rand').disabled = false; showMenu(); requestAnimationFrame(loop);
 } catch (e) { console.error(e); $('#play').textContent = '불러오지 못했습니다. 새로고침해 주세요'; }
 // small hook for automated play-testing
-window.__ember = { get level() { return level; }, get q() { return qLv; }, setQ, get tint() { return tint; }, get got() { return got; }, skyAt, get room() { return room; }, get pals() { return pals; }, get daily() { return daily; },  ren, setHero,  get G() { return G; }, get solids() { return solids; }, get camps() { return camps; }, field, normal, floorAt, roomy, surface, caves, get crumbs() { return crumbs; }, get drafts() { return drafts; }, get pickups() { return pickups; }, get mode() { return mode; }, start, showMenu, use, H, sim(n) { for (let i = 0; i < n && mode == 'play'; i++) { readInput(); step(DT); } }, view(y, p, d) { yaw = y; pitch = p; dist = d; } };
+window.__ember = { get level() { return level; }, get chests() { return chests; }, get snd() { return snd; }, get q() { return qLv; }, setQ, get tint() { return tint; }, get got() { return got; }, skyAt, get room() { return room; }, get pals() { return pals; }, get daily() { return daily; },  ren, setHero,  get G() { return G; }, get solids() { return solids; }, get camps() { return camps; }, field, normal, floorAt, roomy, surface, caves, get crumbs() { return crumbs; }, get drafts() { return drafts; }, get pickups() { return pickups; }, get mode() { return mode; }, start, showMenu, use, H, sim(n) { for (let i = 0; i < n && mode == 'play'; i++) { readInput(); step(DT); } }, view(y, p, d) { yaw = y; pitch = p; dist = d; } };

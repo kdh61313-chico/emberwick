@@ -42,3 +42,5 @@ body:not(.co) #bHelp,body:not(.co) #bPing{display:none}#bHelp{width:68px;height:
 #hint:not(:empty){width:max-content;max-width:84vw;background:#0b1320cc;border-radius:8px;padding:7px 14px;font-size:16px;word-break:keep-all}
 #light small,#top{text-shadow:0 0 3px #0b1320,0 1px 5px #0b1320}
 #msg{font-size:17px;width:max-content;max-width:min(560px,84vw)}
+#boons{color:#ffd98a;font-size:13px;max-width:240px}#hint{top:auto;bottom:112px}body.t #hint{bottom:300px}
+#pick{position:absolute;left:50%;top:34%;transform:translateX(-50%);display:flex;gap:12px;pointer-events:auto;text-shadow:none}#pick button{width:min(210px,42vw);background:#101c2ef2;border:2px solid #ffd36a;border-radius:10px;padding:14px;text-align:left;word-break:keep-all}#pick b{display:block;color:#ffd98a;font-size:17px;margin-bottom:4px}#pick span{font-size:14px}
