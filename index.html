@@ -17,7 +17,7 @@
   <div id="items">
     <button data-i="0"><kbd>1</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v4l3 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9l3-4z"/></svg><em>기름병</em><b></b></button><button data-i="1"><kbd>2</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l4-3 5 5-3 3zM11 11l8 9-2 1-8-8z"/></svg><em>쉼못</em><b></b></button><button data-i="2"><kbd>3</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5z"/><path d="M14 3h7v2h-7z"/></svg><em>빛실</em><b></b></button><button data-i="3"><kbd>4</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11a10 8 0 0 1 20 0l-9 9h-2zM6 11l5 6-3-6zm12 0l-5 6 3-6z"/></svg><em>낙하산</em><b></b></button>
   </div>
-  <button id="shotB">사진</button><button id="pauseB" aria-label="일시정지">Ⅱ</button>
+  <button id="micB" aria-label="마이크"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a3 3 0 0 1 3 3v5a3 3 0 0 1-6 0V6a3 3 0 0 1 3-3zM6 11h2a4 4 0 0 0 8 0h2a6 6 0 0 1-5 5.9V20h3v2H8v-2h3v-3.1A6 6 0 0 1 6 11z"/><path class="no" d="M4 3l17 17-1.4 1.4L2.600 4.400z"/></svg></button><button id="callB">외치기</button><div id="calls" hidden></div><button id="shotB">사진</button><button id="pauseB" aria-label="일시정지">Ⅱ</button>
   <div id="aim"></div><div id="msg" role="status"></div><div id="team"></div><div id="toast" role="status"></div><div id="hint"></div><button id="act" hidden></button><div id="pick" hidden></div>
 </div>
 <div id="touch" hidden><div id="stick"><i></i></div><button id="bGrab">잡기</button><button id="bJump">점프</button><button id="bHelp">돕기</button><button id="bPing"><span class="co1">여기!</span><span class="so1">반디</span></button><button id="bCheer">환호</button></div>
@@ -30,7 +30,7 @@
   <p id="modeTip">대원정은 다섯 봉우리를 도구와 유물을 들고 이어서 오르는 긴 모험입니다. 봉우리마다 저장됩니다.</p>
   <nav id="tabs" class="seg" aria-label="메뉴"></nav>
   <details data-t="설정" id="opts"><summary>설정</summary>
-    <label>시점 감도 <input id="sSens" type="range" min=".3" max="2.5" step=".05"></label><label>음악 <input id="sMus" type="range" min="0" max="1" step=".05"></label><label>효과음 <input id="sFx" type="range" min="0" max="1" step=".05"></label>
+    <label>시점 감도 <input id="sSens" type="range" min=".3" max="2.5" step=".05"></label><label>음악 <input id="sMus" type="range" min="0" max="1" step=".05"></label><label>효과음 <input id="sFx" type="range" min="0" max="1" step=".05"></label><label>동료 목소리 <input id="sVoice" type="range" min="0" max="1.5" step=".05"></label>
     <label><input id="sView" type="checkbox"> 1인칭 시점 (V로 전환)</label><label><input id="sInv" type="checkbox"> 시점 위아래 반전</label><label><input id="sTog" type="checkbox"> 잡기를 한 번 눌러 켜고 끄기</label><button id="q"></button> <button id="full" hidden>전체 화면</button> <button id="install" hidden>앱으로 설치</button>
     <p class="tip">게임패드: 왼쪽 스틱 이동, 오른쪽 스틱 시점, 트리거 잡기, A 점프, X 돕기, Y 위치 알리기, 십자키 도구, B 행동, 스틱 누르기 앉기와 환호</p></details>
   <details data-t="오늘의 부탁" id="wish"><summary>오늘의 부탁 <span id="wishN"></span></summary><ul id="wishes"></ul></details>
@@ -39,9 +39,9 @@
   <details data-t="함께하기" id="coop"><summary>친구와 함께 오르기 (최대 4명)</summary>
     <div id="coopForm"><label>이름 <input id="name" maxlength="10" autocomplete="off" placeholder="등불지기"></label><button id="mk">방 만들기</button>
       <div><label>방 코드 <input id="codeIn" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="jn">들어가기</button></div></div>
-    <div id="roomBox" hidden><p>방 코드 <b id="code"></b></p><div id="members"></div><button id="cp">초대 링크 복사</button><button id="lv">방 나가기</button></div>
-    <p id="coopMsg" role="status"></p><p class="tip">떨어지는 동료를 붙잡고, 아래에 있는 동료를 끌어올리고, 꺼진 동료를 다시 켜 주세요. 인연줄로 몸을 묶으면 떨어져도 동료에게 매달립니다. 시련의 단에서는 함께 있는 사람 수에 따라 퍼즐이 달라집니다. 모두 정상에 모여야 별이 켜집니다. 연결된 사람끼리는 서로의 IP 주소가 전달되니 아는 사람과 즐기세요.</p></details>
-  <details data-t="조작" id="keys"><summary>조작</summary><dl id="keysD"><dt>WASD</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>절벽 붙잡기</dd><dt>Space</dt><dd>점프 · 절벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 낙하산(활공)</dd><dt>F</dt><dd>줄 타기 · 시련의 장치 · 등대 켜기 · 종이새 타기 · 옛 종 울리기 · 열매 먹기 · 인연줄 묶기</dd><dt>V</dt><dd>1인칭과 3인칭 바꾸기</dd><dt>C / T</dt><dd>앉아 쉬기 / 환호</dd><dt>E / Q</dt><dd>동료 돕기 / 반디에게 길 묻기 (함께일 때는 위치 알리기)</dd><dt>Esc / M / P</dt><dd>일시정지 / 소리 / 사진</dd></dl>
+    <div id="roomBox" hidden><p>방 코드 <b id="code"></b></p><div id="members"></div><button id="micR">마이크 켜기</button><button id="cp">초대 링크 복사</button><button id="lv">방 나가기</button><p id="micMsg" role="status"></p></div>
+    <p id="coopMsg" role="status"></p><p class="tip">떨어지는 동료를 붙잡고, 아래에 있는 동료를 끌어올리고, 꺼진 동료를 다시 켜 주세요. 인연줄로 몸을 묶으면 떨어져도 동료에게 매달립니다. 마이크를 켜면 목소리로 대화할 수 있고, 가까울수록 크게 들립니다. 마이크는 켜기 전에는 쓰지 않습니다. 시련의 단에서는 함께 있는 사람 수에 따라 퍼즐이 달라집니다. 모두 정상에 모여야 별이 켜집니다. 연결된 사람끼리는 서로의 IP 주소가 전달되니 아는 사람과 즐기세요.</p></details>
+  <details data-t="조작" id="keys"><summary>조작</summary><dl id="keysD"><dt>WASD</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>절벽 붙잡기</dd><dt>Space</dt><dd>점프 · 절벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 낙하산(활공)</dd><dt>F</dt><dd>줄 타기 · 시련의 장치 · 등대 켜기 · 종이새 타기 · 옛 종 울리기 · 열매 먹기 · 인연줄 묶기</dd><dt>N</dt><dd>마이크 켜고 끄기 (함께일 때)</dd><dt>5 · 6 · 7 · 8</dt><dd>기다려 · 잡아 줘 · 올라와 · 고마워 외치기</dd><dt>V</dt><dd>1인칭과 3인칭 바꾸기</dd><dt>C / T</dt><dd>앉아 쉬기 / 환호</dd><dt>E / Q</dt><dd>동료 돕기 / 반디에게 길 묻기 (함께일 때는 위치 알리기)</dd><dt>Esc / M / P</dt><dd>일시정지 / 소리 / 사진</dd></dl>
   <dl id="keysT"><dt>왼쪽 스틱</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>오른쪽 드래그</dt><dd>시점</dd><dt>잡기 누르기</dt><dd>절벽 붙잡기</dd><dt>점프</dt><dd>절벽에서는 위로 도약</dd></dl></details>
 <p id="credit">3D 모델: <a href="https://kaylousberg.com" target="_blank" rel="noopener">KayKit · Kay Lousberg</a> (CC0)</p>
 </section></main>

@@ -14,10 +14,10 @@ export class Room {
   async create() {
     await script(); this.host = true;
     for (let i = 0; i < 4; i++) { const code = newCode(); try { await this.#peer(PREFIX + code); this.code = code; break; } catch (e) { if (e.type != 'unavailable-id' || i == 3) throw e; } }
-    this.open = true; this.peer.on('connection', c => this.#accept(c)); this.#beat();
+    this.ready?.(); this.open = true; this.peer.on('connection', c => this.#accept(c)); this.#beat();
   }
   async join(code) {
-    await script(); this.code = code; await this.#peer();
+    await script(); this.code = code; await this.#peer(); this.ready?.();
     await new Promise((ok, no) => { const c = this.peer.connect(PREFIX + code, { reliable: true, serialization: 'json' }), t = setTimeout(() => no({ type: 'timeout' }), 20000);
       this.peer.on('error', e => { clearTimeout(t); no(e); });
       c.on('open', () => { this.conns.set(0, c); }); c.on('data', m => { c.seen = Date.now(); if (!m || typeof m != 'object') return; if (m.k == 'full') { clearTimeout(t); return no({ type: 'full' }); } if (m.k == 'id' && !this.open) { clearTimeout(t); this.id = m.id; this.open = true; ok(); } else if (this.open) this.on(m, m.f | 0); });
