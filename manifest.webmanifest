@@ -1,0 +1,2 @@
+{ "name": "EMBERWICK", "short_name": "EMBERWICK", "description": "등불지기가 되어 별이 꺼진 산을 오르는 3D 등반 게임", "lang": "ko", "start_url": "./", "scope": "./", "display": "fullscreen", "background_color": "#0d1826", "theme_color": "#0d1826",
+  "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" }, { "src": "icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }] }

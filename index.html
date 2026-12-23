@@ -4,6 +4,7 @@
 <title>EMBERWICK — 꺼진 별을 향해</title>
 <meta name="description" content="등불지기가 되어 별이 꺼진 산을 오르는 3D 등반 게임">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='7' fill='%23162436'/><rect x='9' y='7' width='14' height='18' rx='5' fill='%23ffb454'/></svg>">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-192.png"><meta name="theme-color" content="#0d1826"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
 <link rel="stylesheet" href="style.css">
 <script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
 </head><body>
@@ -19,7 +20,7 @@
   <button id="pauseB" aria-label="일시정지">Ⅱ</button>
   <div id="msg" role="status"></div><div id="team"></div><div id="hint"></div><button id="act" hidden></button><div id="pick" hidden></div>
 </div>
-<div id="touch" hidden><div id="stick"><i></i></div><button id="bGrab">잡기</button><button id="bJump">점프</button><button id="bHelp">돕기</button><button id="bPing">여기!</button><button id="bCheer">환호</button></div>
+<div id="touch" hidden><div id="stick"><i></i></div><button id="bGrab">잡기</button><button id="bJump">점프</button><button id="bHelp">돕기</button><button id="bPing"><span class="co1">여기!</span><span class="so1">반디</span></button><button id="bCheer">환호</button></div>
 <main id="menu"><section>
   <h1>EMBERWICK</h1><p id="sub">하늘의 별 하나가 꺼졌습니다. 등불지기인 당신이 산꼭대기까지 불씨를 옮겨야 합니다.</p>
   <div id="result"></div><div id="after" hidden><canvas id="graph" aria-label="시간에 따른 높이"></canvas><button id="share">기록 자랑하기</button></div>
@@ -28,7 +29,7 @@
   <div class="row"><p id="temper"></p><button id="duel" hidden></button><button id="play">오늘의 산 오르기</button><button id="rand" class="alt">무작위 산</button><button id="back" class="alt" hidden>마지막 화로로</button></div>
   <details id="opts"><summary>설정</summary>
     <label>시점 감도 <input id="sSens" type="range" min=".3" max="2.5" step=".05"></label><label>음악 <input id="sMus" type="range" min="0" max="1" step=".05"></label><label>효과음 <input id="sFx" type="range" min="0" max="1" step=".05"></label>
-    <label><input id="sInv" type="checkbox"> 시점 위아래 반전</label><label><input id="sTog" type="checkbox"> 잡기를 한 번 눌러 켜고 끄기</label><button id="q"></button>
+    <label><input id="sInv" type="checkbox"> 시점 위아래 반전</label><label><input id="sTog" type="checkbox"> 잡기를 한 번 눌러 켜고 끄기</label><button id="q"></button> <button id="full" hidden>전체 화면</button> <button id="install" hidden>앱으로 설치</button>
     <p class="tip">게임패드: 왼쪽 스틱 이동, 오른쪽 스틱 시점, 트리거 잡기, A 점프, X 돕기, Y 위치 알리기, 십자키 도구, B 행동, 스틱 누르기 앉기와 환호</p></details>
   <details id="book"><summary>훈장 <span id="badgeN"></span></summary><ul id="badges"></ul><p>등불빛</p><div id="lights"></div></details>
   <details id="coop"><summary>친구와 함께 오르기 (최대 4명)</summary>
@@ -36,7 +37,7 @@
       <div><label>방 코드 <input id="codeIn" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="jn">들어가기</button></div></div>
     <div id="roomBox" hidden><p>방 코드 <b id="code"></b></p><div id="members"></div><button id="cp">초대 링크 복사</button><button id="lv">방 나가기</button></div>
     <p id="coopMsg" role="status"></p><p class="tip">떨어지는 동료를 붙잡고, 아래에 있는 동료를 끌어올리고, 꺼진 동료를 다시 켜 주세요. 인연줄로 몸을 묶으면 떨어져도 동료에게 매달립니다. 모두 정상에 모여야 별이 켜집니다. 연결된 사람끼리는 서로의 IP 주소가 전달되니 아는 사람과 즐기세요.</p></details>
-  <dl id="keysD"><dt>WASD</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>절벽 붙잡기</dd><dt>Space</dt><dd>점프 · 절벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 낙하산(활공)</dd><dt>F</dt><dd>옛 종 울리기 · 열매 먹기 · 인연줄 묶기</dd><dt>C / T</dt><dd>앉아 쉬기 / 환호</dd><dt>E / Q</dt><dd>동료 돕기 / 위치 알리기 (함께 오를 때)</dd><dt>Esc / M</dt><dd>일시정지 / 소리</dd></dl>
+  <dl id="keysD"><dt>WASD</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>절벽 붙잡기</dd><dt>Space</dt><dd>점프 · 절벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 낙하산(활공)</dd><dt>F</dt><dd>옛 종 울리기 · 열매 먹기 · 인연줄 묶기</dd><dt>C / T</dt><dd>앉아 쉬기 / 환호</dd><dt>E / Q</dt><dd>동료 돕기 / 반디에게 길 묻기 (함께일 때는 위치 알리기)</dd><dt>Esc / M</dt><dd>일시정지 / 소리</dd></dl>
   <dl id="keysT"><dt>왼쪽 스틱</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>오른쪽 드래그</dt><dd>시점</dd><dt>잡기 누르기</dt><dd>절벽 붙잡기</dd><dt>점프</dt><dd>절벽에서는 위로 도약</dd></dl>
 <p id="credit">3D 모델: <a href="https://kaylousberg.com" target="_blank" rel="noopener">KayKit · Kay Lousberg</a> (CC0)</p>
 </section></main>
