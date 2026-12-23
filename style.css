@@ -41,3 +41,4 @@ body:not(.co) #bHelp,body:not(.co) #bPing{display:none}#bHelp{width:68px;height:
 #lights{display:flex;flex-wrap:wrap;gap:8px}#lights button{background:#1c2c40;border-radius:6px;padding:7px 11px;font-size:13px}#lights button::before{content:"";display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:7px}#lights button:disabled{opacity:.5;cursor:default}#lights [aria-pressed=true]{outline:2px solid #ffcf8a}#q{background:#0b1320cc;border-radius:6px;padding:7px 12px;font-size:13px}#coop{margin-top:10px}
 #hint:not(:empty){width:max-content;max-width:84vw;background:#0b1320cc;border-radius:8px;padding:7px 14px;font-size:16px;word-break:keep-all}
 #light small,#top{text-shadow:0 0 3px #0b1320,0 1px 5px #0b1320}
+#msg{font-size:17px;width:max-content;max-width:min(560px,84vw)}

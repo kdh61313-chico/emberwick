@@ -9,20 +9,24 @@ function noise(x, y, z) { // value noise, -1..1
   const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); x -= X; y -= Y; z -= Z; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); z = z * z * (3 - 2 * z);
   const h = (a, b, c) => perm[perm[perm[(X + a) & 255] + ((Y + b) & 255)] + ((Z + c) & 255)];
   return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), x), lerp(h(0, 1, 0), h(1, 1, 0), x), y), lerp(lerp(h(0, 0, 1), h(1, 0, 1), x), lerp(h(0, 1, 1), h(1, 1, 1), x), y), z) / 127.5 - 1; }
-export let caves = [];
-export function shape(seed, rnd) {
+export let caves = [], spires = [];
+const turn = d => Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
+export function shape(seed, rnd, path) { // path(y): bearing of the lantern trail, which is kept free of roofs
   const p = [...Array(256).keys()]; for (let i = 255; i; i--) { const j = rnd() * (i + 1) | 0; [p[i], p[j]] = [p[j], p[i]]; } for (let i = 0; i < 512; i++) perm[i] = p[i & 255];
   // silhouette: 18 rock shelves of uneven width and height; broad shoulders every 60 m for camps
   const prof = new Float32Array(TA * NY), lv = 18;
   for (let a = 0; a < TA; a++) { const t = a / TA * Math.PI * 2, c = Math.cos(t), s = Math.sin(t), st = [];
-    for (let l = 1; l <= lv; l++) { const camp = l % 5 == 0 && l < 16, y = camp ? l * 12 : l * 12 + (l % 5 == 0 ? 0 : 3.4 * noise(c * 2.2 + 9, s * 2.2 + l * 7.3, l)); st.push([y, camp ? 7.5 : Math.max(.2, 2.2 + 3.2 * noise(c * 2.6 + l * 5.1, s * 2.6, l * 3.7))]); }
+    for (let l = 1; l <= lv; l++) { const camp = l % 5 == 0 && l < 16, y = camp ? l * 12 : l * 12 + (l % 5 == 0 ? 0 : 5 * noise(c * 2.2 + 9, s * 2.2 + l * 7.3, l)); st.push([y, camp ? 7.5 : Math.max(.2, 2.2 + 3.2 * noise(c * 2.6 + l * 5.1, s * 2.6, l * 3.7))]); }
     const peak = [180, 192, 204, 216, 228].map((h, i) => [h + (i ? 2.5 * noise(c * 2 + i * 4.3, s * 2, i * 2.1) : 0), i ? 2.7 + 1.3 * noise(c * 2.4, s * 2.4 + i * 6.1, i) : 6]);
-    for (let j = 0; j < NY; j++) { const y = Y0 + j * CELL; let r = 75 + 7 * noise(c * 1.7, s * 1.7 + 20, 4) * sm(-2, 12, y); for (const [h, w] of st) r -= w * sm(h - .5, h + .5, y); r -= Math.max(0, y) * .035; let L = 12; for (const [h, w] of peak) L += w * (1 - sm(h - .5, h + .5, y)); r = y < 180 ? Math.max(r, L) : L + Math.max(0, r - L) * (1 - sm(180, 230, y)); if (y > H) r = 13 - (y - H) * 60; if (y < .4) r = lerp(90, r, sm(-.4, .4, y)); prof[a * NY + j] = r; } }
-  caves = []; for (let i = 0; i < 7; i++) { const y = 14 + i * 21 + rnd() * 6, a = rnd() * 6.28, d = .55 + rnd() * .3, R = radius(prof, a, y), R2 = radius(prof, a + d, y + 9); caves.push({ a: [Math.sin(a) * (R + 1), y, Math.cos(a) * (R + 1)], m: [Math.sin(a + d / 2) * Math.max(R - 9, R * .6), y + 4, Math.cos(a + d / 2) * Math.max(R - 9, R * .6)], b: [Math.sin(a + d) * (R2 + 1), y + 9, Math.cos(a + d) * (R2 + 1)] }); }
+    for (let j = 0; j < NY; j++) { const y = Y0 + j * CELL; let r = 70 + 7 * noise(c * 1.7, s * 1.7 + 20, 4) * sm(-2, 12, y) + 6.5 * (.5 - Math.abs(noise(c * 3.1 + 40, s * 3.1, y * .012))) * sm(4, 20, y) * (1 - sm(150, 200, y)); for (const [h, w] of st) r -= w * sm(h - .5, h + .5, y); r -= Math.max(0, y) * .035; let L = 12; for (const [h, w] of peak) L += w * (1 - sm(h - .5, h + .5, y)); r = y < 180 ? Math.max(r, L) : L + Math.max(0, r - L) * (1 - sm(180, 230, y)); if (y > H) r = 13 - (y - H) * 60; if (y < .4) r = lerp(90, r, sm(-.4, .4, y)); prof[a * NY + j] = r; } }
+  caves = []; for (let i = 0; i < 7; i++) { const y = 14 + i * 21 + rnd() * 6, d = .55 + rnd() * .3; let a = rnd() * 6.28; if (turn(a + d / 2 - path(y)) < 1) a += 1.9; const R = radius(prof, a, y), R2 = radius(prof, a + d, y + 9); caves.push({ a: [Math.sin(a) * (R + 1), y, Math.cos(a) * (R + 1)], m: [Math.sin(a + d / 2) * Math.max(R - 9, R * .6), y + 4, Math.cos(a + d / 2) * Math.max(R - 9, R * .6)], b: [Math.sin(a + d) * (R2 + 1), y + 9, Math.cos(a + d) * (R2 + 1)] }); }
+  spires = []; for (let i = 0; i < 9; i++) { const y = 2 + i * 19 + rnd() * 8, a = path(y) + (rnd() < .5 ? -1 : 1) * (.8 + rnd() * 2.2), h = 13 + rnd() * 12, R = radius(prof, a, y + h * .5) + 2.5 + rnd() * 2; spires.push({ a: [Math.sin(a) * R, y - 5, Math.cos(a) * R], b: [Math.sin(a + .03) * (R - 1), y + h, Math.cos(a + .03) * (R - 1)], r0: 4, r1: 1.7, y0: y - 9, y1: y + h + 3 }); }
+  for (let i = 0; i < 6; i++) { const y = 26 + i * 25 + rnd() * 8, a = path(y) + (rnd() < .5 ? -1 : 1) * (1 + rnd() * 2), d = 9 / radius(prof, a, y), at = (q, up, o) => { const R = radius(prof, q, y) + o; return [Math.sin(q) * R, y + up, Math.cos(q) * R]; }, A = at(a - d, -1, -1), B = at(a - d * .45, 4, 5.5), C = at(a + d * .45, 4.6, 5.5), D = at(a + d, 0, -1); for (const [u, v] of [[A, B], [B, C], [C, D]]) spires.push({ a: u, b: v, r0: 1.7, r1: 1.7, y0: y - 5, y1: y + 9 }); }
   const raw = new Float32Array(F.length);
-  for (let j = 0, q = 0; j < NY; j++) { const y = Y0 + j * CELL, near = caves.filter(c => y > c.a[1] - 5 && y < c.b[1] + 5);
+  for (let j = 0, q = 0; j < NY; j++) { const y = Y0 + j * CELL, near = caves.filter(c => y > c.a[1] - 5 && y < c.b[1] + 5), sp = spires.filter(c => y > c.y0 && y < c.y1);
     for (let k = 0; k < N; k++) { const z = -EXT + k * CELL; for (let i = 0; i < N; i++, q++) { const x = -EXT + i * CELL, r = Math.hypot(x, z); let f = r - radius(prof, Math.atan2(x, z), y, j);
-      if (f < 9 && f > -14) { const rough = y < 2 || y > H - 5 ? .12 : 1; f += rough * (2.1 * noise(x * .085, y * .11, z * .085) + .9 * noise(x * .24, y * .2, z * .24));
+      for (const c of sp) { const dx = x - c.a[0], dz = z - c.a[2]; if (dx * dx + dz * dz > 420) continue; const q = segR(x, y, z, c); if (q < 12) { const k = clamp(.5 + (f - q) / 5, 0, 1); f = lerp(f, q, k) - 2.5 * k * (1 - k); } }
+      if (f < 9 && f > -14) { const calm = sm(5, 13, turn(Math.atan2(x, z) - path(y)) * Math.max(r, 8)), rough = y < 2 || y > H - 5 ? .12 : .3 + .7 * calm; f += rough * (2.9 * noise(x * .075, y * .095, z * .075) + 1.15 * noise(x * .21, y * .19, z * .21));
         for (const c of near) { const d = Math.min(seg(x, y, z, c.a, c.m), seg(x, y, z, c.m, c.b)); f = Math.max(f, 2.3 - d); } }
       raw[q] = clamp(f, -12, 12); } } }
   // turn it into an approximate distance
@@ -30,20 +34,56 @@ export function shape(seed, rnd) {
     const g = Math.hypot(raw[q + sx] - raw[q - sx], raw[q + sz] - raw[q - sz], raw[q + sy] - raw[q - sy]) / e2; F[q] = clamp(v / Math.max(1, g), -CAP, CAP); }
 }
 function radius(prof, a, y, j) { a = ((a / (Math.PI * 2) * TA) % TA + TA) % TA; const i = Math.floor(a), f = a - i; if (j === undefined) j = clamp(Math.round((y - Y0) / CELL), 0, NY - 1); return lerp(prof[i % TA * NY + j], prof[(i + 1) % TA * NY + j], f); }
+function segR(x, y, z, c) { const a = c.a, b = c.b, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - lerp(c.r0, c.r1, t); }
 function seg(x, y, z, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t); }
+export function ledge(x, y, z, w = 2.5, d = 2.3) { // flat-topped boss of rock with its top at height y
+  const q = 5, i0 = Math.floor((x - q + EXT) / CELL), k0 = Math.floor((z - q + EXT) / CELL), j0 = Math.floor((y - q - Y0) / CELL), m = Math.ceil(q * 2 / CELL), l = Math.hypot(x, z) || 1, ox = x / l, oz = z / l;
+  for (let j = Math.max(1, j0); j < Math.min(NY - 1, j0 + m); j++) for (let k = Math.max(1, k0); k < Math.min(N - 1, k0 + m); k++) for (let i = Math.max(1, i0); i < Math.min(N - 1, i0 + m); i++) { const X = -EXT + i * CELL - x, Y = Y0 + j * CELL - y, Z = -EXT + k * CELL - z, o = X * ox + Z * oz, t = X * oz - Z * ox, e = (Math.hypot(t / w, o / d, Math.min(0, Y) / 2.6) - 1) * 2.1, f = Math.max(Y, e), c = j * N * N + k * N + i; if (f < F[c]) F[c] = Math.max(-CAP, f); 
+    if (Y > 0 && Y < 2.6 && Math.abs(t) < w * .7 && o > -.7 && F[c] < .7) F[c] = Math.min(CAP, Math.max(F[c], Math.min(Y, .7 + o))); } }
 export function rock(x, y, z) { // trilinear distance to the rock
   x = (x + EXT) / CELL; y = (y - Y0) / CELL; z = (z + EXT) / CELL; if (y < 0) return CAP; if (x < 0 || z < 0 || x >= N - 1 || z >= N - 1 || y >= NY - 1) return CAP; const i = x | 0, j = y | 0, k = z | 0; x -= i; y -= j; z -= k; const q = j * N * N + k * N + i, A = N * N;
   const a = F[q] + (F[q + 1] - F[q]) * x, b = F[q + N] + (F[q + N + 1] - F[q + N]) * x, c = F[q + A] + (F[q + A + 1] - F[q + A]) * x, d = F[q + A + N] + (F[q + A + N + 1] - F[q + A + N]) * x, u = a + (b - a) * z, v = c + (d - c) * z; return u + (v - u) * y; }
-export function meshes(color, material) { // naive surface nets, split into chunks for culling
+export function meshes(material) { // naive surface nets, split into chunks for culling
   const A = N * N, id = new Int32Array(F.length).fill(-1), vx = [], chunks = new Map(), out = new THREE.Group();
   for (let j = 0; j < NY - 1; j++) for (let k = 0; k < N - 1; k++) for (let i = 0; i < N - 1; i++) { const q = j * A + k * N + i; let m = 0; for (let c = 0; c < 8; c++) if (F[q + (c & 1) + (c >> 1 & 1) * N + (c >> 2) * A] < 0) m |= 1 << c; if (!m || m == 255) continue;
     let x = 0, y = 0, z = 0, n = 0; for (let c = 0; c < 8; c++) for (let b = 1; b < 8; b <<= 1) { const d = c | b; if (d == c || ((m >> c & 1) == (m >> d & 1))) continue; const fa = F[q + (c & 1) + (c >> 1 & 1) * N + (c >> 2) * A], fb = F[q + (d & 1) + (d >> 1 & 1) * N + (d >> 2) * A], t = fa / (fa - fb); x += (c & 1) + (b == 1 ? t : 0); z += (c >> 1 & 1) + (b == 2 ? t : 0); y += (c >> 2) + (b == 4 ? t : 0); n++; }
     id[q] = vx.length / 3; vx.push(-EXT + (i + x / n) * CELL, Y0 + (j + y / n) * CELL, -EXT + (k + z / n) * CELL); }
-  const tri = (a, b, c) => { a *= 3; b *= 3; c *= 3; const y = vx[a + 1], key = Math.floor(y / 40) * 16 + Math.floor((Math.atan2(vx[a], vx[a + 2]) / Math.PI + 1) * 4) % 8; let o = chunks.get(key); if (!o) chunks.set(key, o = { p: [], c: [] });
-    const ux = vx[b] - vx[a], uy = vx[b + 1] - y, uz = vx[b + 2] - vx[a + 2], wx = vx[c] - vx[a], wy = vx[c + 1] - y, wz = vx[c + 2] - vx[a + 2]; let nx = uy * wz - uz * wy, ny = uz * wx - ux * wz, nz = ux * wy - uy * wx; const l = Math.hypot(nx, ny, nz) || 1; o.p.push(vx[a], y, vx[a + 2], vx[b], vx[b + 1], vx[b + 2], vx[c], vx[c + 1], vx[c + 2]); const k = color(vx[a], y, vx[a + 2], ny / l); for (let i = 0; i < 3; i++) o.c.push(k.r, k.g, k.b); };
+  const nv = vx.length / 3, nm = new Float32Array(nv * 3), ao = new Float32Array(nv), e = .8;
+  for (let v = 0; v < nv; v++) { const x = vx[v * 3], y = vx[v * 3 + 1], z = vx[v * 3 + 2]; let a = rock(x + e, y, z) - rock(x - e, y, z), b = rock(x, y + e, z) - rock(x, y - e, z), c = rock(x, y, z + e) - rock(x, y, z - e), l = Math.hypot(a, b, c) || 1; a /= l; b /= l; c /= l; nm[v * 3] = a; nm[v * 3 + 1] = b; nm[v * 3 + 2] = c;
+    let o = 0; for (const [h, w] of [[1.1, .28], [2.6, .26]]) o += Math.max(0, h - rock(x + a * h, y + b * h, z + c * h)) / h * w; for (const h of [2, 4, 6.5]) if (rock(x + a * .8, y + h, z + c * .8) < 0) o += .13; ao[v] = Math.max(.22, 1 - o); }
+  const tri = (a, b, c) => { const key = Math.floor(vx[a * 3 + 1] / 30) * 16 + Math.floor((Math.atan2(vx[a * 3], vx[a * 3 + 2]) / Math.PI + 1) * 4) % 8; let o = chunks.get(key); if (!o) chunks.set(key, o = { m: new Map(), p: [], n: [], a: [], i: [] });
+    for (const v of [a, b, c]) { let q = o.m.get(v); if (q === undefined) { q = o.a.length; o.m.set(v, q); o.p.push(vx[v * 3], vx[v * 3 + 1], vx[v * 3 + 2]); o.n.push(nm[v * 3], nm[v * 3 + 1], nm[v * 3 + 2]); o.a.push(ao[v]); } o.i.push(q); } };
   const quad = (a, b, c, d, f) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (f) { tri(a, c, b); tri(a, d, c); } else { tri(a, b, c); tri(a, c, d); } };
   for (let j = 1; j < NY - 1; j++) for (let k = 1; k < N - 1; k++) for (let i = 1; i < N - 1; i++) { const q = j * A + k * N + i, s = F[q] < 0; if (s != F[q + 1] < 0) quad(id[q - A - N], id[q - N], id[q], id[q - A], !s); if (s != F[q + N] < 0) quad(id[q - A - 1], id[q - A], id[q], id[q - 1], !s); if (s != F[q + A] < 0) quad(id[q - N - 1], id[q - 1], id[q], id[q - N], !s); }
-  for (const o of chunks.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(o.c, 3)); g.computeVertexNormals(); const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.userData.rock = true; out.add(m); }
+  for (const o of chunks.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('ao', new THREE.Float32BufferAttribute(o.a, 1)); g.setIndex(o.i); const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.userData.rock = true; out.add(m); }
   return out;
 }
 export const noise3 = noise;
+
+// Rock surface drawn entirely in the shader: strata, cracks, soft tops and baked shade. No image files.
+export function rockMaterial(ROCK, DARK, TOP) {
+  const c = a => ({ value: a.map(v => new THREE.Color(v)) }), m = new THREE.MeshLambertMaterial(); m.u = { rk: c(ROCK), dk: c(DARK), tp: c(TOP), det: { value: 1 } };
+  m.onBeforeCompile = s => { Object.assign(s.uniforms, m.u);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao;varying float vAo;varying vec3 vP,vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAo=ao;vP=position;vN=normal;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
+      varying float vAo;varying vec3 vP,vN;uniform vec3 rk[4],dk[4],tp[4];uniform float det;
+      float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+      float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
+    .replace('#include <normal_fragment_maps>', `
+      vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));vec3 wn=normalize(mix(normalize(vN),fn,.38));
+      float dist=length(vViewPosition),fade=det*(1.-smoothstep(45.,110.,dist));
+      float big=vn(vP*.055),mid=vn(vP*vec3(.32,.5,.32)),fine=.5,grain=.5;
+      if(fade>.01){fine=vn(vP*vec3(1.3,3.1,1.3)+mid*2.);grain=vn(vP*7.);fine=mix(.5,fine,fade);grain=mix(.5,grain,fade);}
+      float w=vP.y+10.*(big-.5)+3.*(mid-.5),zf=clamp(w/60.,0.,3.999);int zi=int(zf);int zj=min(zi+1,3);float zt=smoothstep(.86,1.,fract(zf));
+      vec3 R=mix(rk[zi],rk[zj],zt),D=mix(dk[zi],dk[zj],zt),T=mix(tp[zi],tp[zj],zt);
+      float bed=.5+.5*sin(vP.y*1.25+big*9.+mid*2.5);float crack=smoothstep(.18,.42,fine);
+      vec3 col=mix(D,R,clamp(.25+.45*bed+.55*(mid-.3)+.35*(fine-.5),0.,1.));col*=mix(1.,.66+.34*crack,fade)*(.9+.2*grain);
+      float top=smoothstep(.6,.74,wn.y+(fine-.5)*.22+(mid-.5)*.2);if(vP.y<2.4)T=mix(T,vec3(.62,.47,.27),smoothstep(2.4,.9,vP.y+mid*1.2));
+      col=mix(col,T*(.72+.42*mid+.22*grain),top);
+      float sh=mix(vAo,1.,.05);col*=mix(vec3(.42,.46,.62),vec3(1.),sh)*mix(.62,1.,sh);
+      diffuseColor.rgb=col;
+      if(fade>.01){vec3 t1=normalize(cross(wn,abs(wn.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),t2=cross(wn,t1);float e=.12;vec3 k=vec3(1.3,3.1,1.3),q=vP*k+mid*2.;float f0=vn(q),a=vn(q+t1*k*e)-f0,b=vn(q+t2*k*e)-f0;wn=normalize(wn-(t1*a+t2*b)*(2.*fade*(1.-top*.7)));
+        float nr=1.-smoothstep(9.,26.,dist);if(nr>.01){vec3 p2=vP*vec3(4.6,7.5,4.6)+fine*1.5;float g0=vn(p2),ga=vn(p2+t1*.35)-g0,gb=vn(p2+t2*.35)-g0,g3=vn(vP*23.);wn=normalize(wn-(t1*ga+t2*gb)*1.5*nr*(1.-top*.5));diffuseColor.rgb*=mix(1.,(.62+.5*smoothstep(.15,.6,g0))*(.86+.28*g3),nr*(1.-top*.45));}}
+      normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`); };
+  return m;
+}
