@@ -35,6 +35,7 @@ export class Sound {
       case 'crack': [0, .09, .26].forEach(at => this.noise(.06, .7, 1500 * j, { q: 1.4, to: 600, at })); break;
       case 'fall': for (let i = 0; i < 7; i++) this.noise(.2, .4, 200 + R() * 500, { q: .8, at: i * .07 * R() * 2, to: 120 }); break;
       case 'tick': [0, .22, .44].forEach(at => { this.noise(.08, .5, 380, { q: 4, at }); this.tone(190, .09, .2, { at, to: 140 }); }); break;
+      case 'bell': [[1, 4, .3], [2.0, 3, .16], [2.76, 2.2, .14], [5.4, 1, .07]].forEach(([k, d, v]) => { this.tone(196 * k, d, v); this.tone(196.9 * k, d, v * .5, { at: .01 }); }); this.noise(.05, .3, 2400); break;
       case 'flap': for (let i = 0; i < 5; i++) this.noise(.05, .12, 700 * j, { q: 1.5, at: i * .06, to: 400 }); break;
       case 'latch': this.noise(.3, .3, 1800, { q: 3, to: 500 }); this.tone(233, .5, .13, { type: 'triangle', to: 196 }); break;
       case 'shoo': this.noise(.25, .4, 600, { q: .8, to: 2400, att: .03 }); this.chime([74, 81], .06, .5, .1); break;
