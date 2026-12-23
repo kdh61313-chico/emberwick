@@ -11,14 +11,14 @@
 <canvas id="c"></canvas>
 <div id="vig"></div><div id="flash"></div>
 <div id="hud" hidden>
-  <div id="top"><b id="zone"></b><span id="alt"></span><span id="time"></span><span id="boons"></span></div>
-  <div id="rail"><i id="railInk"></i><i id="railMe"></i></div>
+  <div id="top"><b id="zone"></b><span class="al"><i id="alt"></i>m</span><span id="time"></span><span id="boons"></span></div>
+  <div id="rail"><i id="railInk"></i><i id="railMe"></i><div id="railG"></div></div>
   <div id="light"><div id="bar"><i id="oil"></i><i id="sta"></i></div><small><span id="staT"></span><span id="oilT"></span></small></div>
   <div id="items">
-    <button data-i="0"><kbd>1</kbd>기름병<b></b></button><button data-i="1"><kbd>2</kbd>쉼못<b></b></button><button data-i="2"><kbd>3</kbd>빛실<b></b></button><button data-i="3"><kbd>4</kbd>낙하산<b></b></button>
+    <button data-i="0"><kbd>1</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3h4v4l3 4v9a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1v-9l3-4z"/></svg><em>기름병</em><b></b></button><button data-i="1"><kbd>2</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6l4-3 5 5-3 3zM11 11l8 9-2 1-8-8z"/></svg><em>쉼못</em><b></b></button><button data-i="2"><kbd>3</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a8 8 0 1 0 8 8h-3a5 5 0 1 1-5-5z"/><path d="M14 3h7v2h-7z"/></svg><em>빛실</em><b></b></button><button data-i="3"><kbd>4</kbd><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 11a10 8 0 0 1 20 0l-9 9h-2zM6 11l5 6-3-6zm12 0l-5 6 3-6z"/></svg><em>낙하산</em><b></b></button>
   </div>
   <button id="shotB">사진</button><button id="pauseB" aria-label="일시정지">Ⅱ</button>
-  <div id="msg" role="status"></div><div id="team"></div><div id="toast" role="status"></div><div id="hint"></div><button id="act" hidden></button><div id="pick" hidden></div>
+  <div id="aim"></div><div id="msg" role="status"></div><div id="team"></div><div id="toast" role="status"></div><div id="hint"></div><button id="act" hidden></button><div id="pick" hidden></div>
 </div>
 <div id="touch" hidden><div id="stick"><i></i></div><button id="bGrab">잡기</button><button id="bJump">점프</button><button id="bHelp">돕기</button><button id="bPing"><span class="co1">여기!</span><span class="so1">반디</span></button><button id="bCheer">환호</button></div>
 <main id="menu"><section>
@@ -26,21 +26,23 @@
   <div id="result"></div><div id="after" hidden><canvas id="graph" aria-label="시간에 따른 높이"></canvas><button id="share">기록 자랑하기</button></div>
   <div id="who" class="seg" role="group" aria-label="캐릭터"><button>길잡이</button><button>마법사</button><button>기사</button><button>전사</button></div><br>
   <div id="diff" class="seg" role="group" aria-label="난이도"><button>산책</button><button>모험</button><button>폭풍</button></div><p id="best"></p>
-  <div class="row"><p id="temper"></p><button id="duel" hidden></button><button id="play">오늘의 산 오르기</button><button id="rand" class="alt">무작위 산</button><button id="back" class="alt" hidden>마지막 화로로</button></div>
-  <details id="opts"><summary>설정</summary>
+  <p id="temper"></p><div class="row"><button id="tour">대원정 떠나기</button><button id="duel" hidden></button><button id="play" class="alt">오늘의 산 오르기</button><button id="rand" class="alt">무작위 산</button><button id="back" class="alt" hidden>마지막 화로로</button></div>
+  <p id="modeTip">대원정은 다섯 봉우리를 도구와 유물을 들고 이어서 오르는 긴 모험입니다. 봉우리마다 저장됩니다.</p>
+  <nav id="tabs" class="seg" aria-label="메뉴"></nav>
+  <details data-t="설정" id="opts"><summary>설정</summary>
     <label>시점 감도 <input id="sSens" type="range" min=".3" max="2.5" step=".05"></label><label>음악 <input id="sMus" type="range" min="0" max="1" step=".05"></label><label>효과음 <input id="sFx" type="range" min="0" max="1" step=".05"></label>
-    <label><input id="sInv" type="checkbox"> 시점 위아래 반전</label><label><input id="sTog" type="checkbox"> 잡기를 한 번 눌러 켜고 끄기</label><button id="q"></button> <button id="full" hidden>전체 화면</button> <button id="install" hidden>앱으로 설치</button>
+    <label><input id="sView" type="checkbox"> 1인칭 시점 (V로 전환)</label><label><input id="sInv" type="checkbox"> 시점 위아래 반전</label><label><input id="sTog" type="checkbox"> 잡기를 한 번 눌러 켜고 끄기</label><button id="q"></button> <button id="full" hidden>전체 화면</button> <button id="install" hidden>앱으로 설치</button>
     <p class="tip">게임패드: 왼쪽 스틱 이동, 오른쪽 스틱 시점, 트리거 잡기, A 점프, X 돕기, Y 위치 알리기, 십자키 도구, B 행동, 스틱 누르기 앉기와 환호</p></details>
-  <details id="wish" open><summary>오늘의 부탁 <span id="wishN"></span></summary><ul id="wishes"></ul></details>
-  <details id="stars"><summary>별지도 <span id="mapN"></span></summary><canvas id="map" aria-label="지금까지 켠 별"></canvas><div class="row"><button id="mapP" aria-label="이전 별자리">◀</button><b id="mapT"></b><button id="mapX" aria-label="다음 별자리">▶</button></div><p id="mapI" role="status"></p><div class="row"><button id="mapO">기록 내보내기</button><button id="mapG">가져오기</button></div></details>
-  <details id="book"><summary>훈장 <span id="badgeN"></span></summary><ul id="badges"></ul><p>등불빛</p><div id="lights"></div></details>
-  <details id="coop"><summary>친구와 함께 오르기 (최대 4명)</summary>
+  <details data-t="오늘의 부탁" id="wish"><summary>오늘의 부탁 <span id="wishN"></span></summary><ul id="wishes"></ul></details>
+  <details data-t="별지도" id="stars"><summary>별지도 <span id="mapN"></span></summary><canvas id="map" aria-label="지금까지 켠 별"></canvas><div class="row"><button id="mapP" aria-label="이전 별자리">◀</button><b id="mapT"></b><button id="mapX" aria-label="다음 별자리">▶</button></div><p id="mapI" role="status"></p><div class="row"><button id="mapO">기록 내보내기</button><button id="mapG">가져오기</button></div></details>
+  <details data-t="훈장" id="book"><summary>훈장 <span id="badgeN"></span></summary><ul id="badges"></ul><p>등불빛</p><div id="lights"></div></details>
+  <details data-t="함께하기" id="coop"><summary>친구와 함께 오르기 (최대 4명)</summary>
     <div id="coopForm"><label>이름 <input id="name" maxlength="10" autocomplete="off" placeholder="등불지기"></label><button id="mk">방 만들기</button>
       <div><label>방 코드 <input id="codeIn" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false"></label><button id="jn">들어가기</button></div></div>
     <div id="roomBox" hidden><p>방 코드 <b id="code"></b></p><div id="members"></div><button id="cp">초대 링크 복사</button><button id="lv">방 나가기</button></div>
-    <p id="coopMsg" role="status"></p><p class="tip">떨어지는 동료를 붙잡고, 아래에 있는 동료를 끌어올리고, 꺼진 동료를 다시 켜 주세요. 인연줄로 몸을 묶으면 떨어져도 동료에게 매달립니다. 모두 정상에 모여야 별이 켜집니다. 연결된 사람끼리는 서로의 IP 주소가 전달되니 아는 사람과 즐기세요.</p></details>
-  <dl id="keysD"><dt>WASD</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>절벽 붙잡기</dd><dt>Space</dt><dd>점프 · 절벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 낙하산(활공)</dd><dt>F</dt><dd>등대 켜기 · 종이새 타기 · 옛 종 울리기 · 열매 먹기 · 인연줄 묶기</dd><dt>C / T</dt><dd>앉아 쉬기 / 환호</dd><dt>E / Q</dt><dd>동료 돕기 / 반디에게 길 묻기 (함께일 때는 위치 알리기)</dd><dt>Esc / M / P</dt><dd>일시정지 / 소리 / 사진</dd></dl>
-  <dl id="keysT"><dt>왼쪽 스틱</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>오른쪽 드래그</dt><dd>시점</dd><dt>잡기 누르기</dt><dd>절벽 붙잡기</dd><dt>점프</dt><dd>절벽에서는 위로 도약</dd></dl>
+    <p id="coopMsg" role="status"></p><p class="tip">떨어지는 동료를 붙잡고, 아래에 있는 동료를 끌어올리고, 꺼진 동료를 다시 켜 주세요. 인연줄로 몸을 묶으면 떨어져도 동료에게 매달립니다. 시련의 단에서는 함께 있는 사람 수에 따라 퍼즐이 달라집니다. 모두 정상에 모여야 별이 켜집니다. 연결된 사람끼리는 서로의 IP 주소가 전달되니 아는 사람과 즐기세요.</p></details>
+  <details data-t="조작" id="keys"><summary>조작</summary><dl id="keysD"><dt>WASD</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>왼쪽 클릭 / Shift 누르기</dt><dd>절벽 붙잡기</dd><dt>Space</dt><dd>점프 · 절벽에서는 위로 도약</dd><dt>마우스</dt><dd>시점</dd><dt>1 · 2 · 3 · 4</dt><dd>기름병 · 쉼못 · 빛실 · 낙하산(활공)</dd><dt>F</dt><dd>줄 타기 · 시련의 장치 · 등대 켜기 · 종이새 타기 · 옛 종 울리기 · 열매 먹기 · 인연줄 묶기</dd><dt>V</dt><dd>1인칭과 3인칭 바꾸기</dd><dt>C / T</dt><dd>앉아 쉬기 / 환호</dd><dt>E / Q</dt><dd>동료 돕기 / 반디에게 길 묻기 (함께일 때는 위치 알리기)</dd><dt>Esc / M / P</dt><dd>일시정지 / 소리 / 사진</dd></dl>
+  <dl id="keysT"><dt>왼쪽 스틱</dt><dd>이동 · 절벽에서는 상하좌우</dd><dt>오른쪽 드래그</dt><dd>시점</dd><dt>잡기 누르기</dt><dd>절벽 붙잡기</dd><dt>점프</dt><dd>절벽에서는 위로 도약</dd></dl></details>
 <p id="credit">3D 모델: <a href="https://kaylousberg.com" target="_blank" rel="noopener">KayKit · Kay Lousberg</a> (CC0)</p>
 </section></main>
 <script type="module" src="game.js"></script>
