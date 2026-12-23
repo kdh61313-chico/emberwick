@@ -31,6 +31,7 @@
     <label>시점 감도 <input id="sSens" type="range" min=".3" max="2.5" step=".05"></label><label>음악 <input id="sMus" type="range" min="0" max="1" step=".05"></label><label>효과음 <input id="sFx" type="range" min="0" max="1" step=".05"></label>
     <label><input id="sInv" type="checkbox"> 시점 위아래 반전</label><label><input id="sTog" type="checkbox"> 잡기를 한 번 눌러 켜고 끄기</label><button id="q"></button> <button id="full" hidden>전체 화면</button> <button id="install" hidden>앱으로 설치</button>
     <p class="tip">게임패드: 왼쪽 스틱 이동, 오른쪽 스틱 시점, 트리거 잡기, A 점프, X 돕기, Y 위치 알리기, 십자키 도구, B 행동, 스틱 누르기 앉기와 환호</p></details>
+  <details id="stars"><summary>별지도 <span id="mapN"></span></summary><canvas id="map" aria-label="지금까지 켠 별"></canvas><div class="row"><button id="mapP" aria-label="이전 별자리">◀</button><b id="mapT"></b><button id="mapX" aria-label="다음 별자리">▶</button></div><p id="mapI" role="status"></p></details>
   <details id="book"><summary>훈장 <span id="badgeN"></span></summary><ul id="badges"></ul><p>등불빛</p><div id="lights"></div></details>
   <details id="coop"><summary>친구와 함께 오르기 (최대 4명)</summary>
     <div id="coopForm"><label>이름 <input id="name" maxlength="10" autocomplete="off" placeholder="등불지기"></label><button id="mk">방 만들기</button>
