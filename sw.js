@@ -1,5 +1,5 @@
 // Fresh files first; the saved copy only when the network fails or is very slow.
-const CACHE = 'emberwick-1', FILES = ['./', 'style.css', 'game.js', 'terrain.js', 'assets.js', 'net.js', 'sound.js', 'manifest.webmanifest', 'icon-192.png', 'lib/three.module.min.js', 'lib/peerjs.min.js', 'lib/jsm/loaders/GLTFLoader.js', 'lib/jsm/utils/BufferGeometryUtils.js', 'models/props.glb', 'models/rogue_hooded.glb', 'models/mage.glb', 'models/knight.glb', 'models/barbarian.glb'];
+const CACHE = 'emberwick-2', FILES = ['./', 'style.css', 'game.js', 'terrain.js', 'assets.js', 'net.js', 'sound.js', 'manifest.webmanifest', 'icon-192.png', 'lib/three.module.min.js', 'lib/peerjs.min.js', 'lib/jsm/loaders/GLTFLoader.js', 'lib/jsm/utils/BufferGeometryUtils.js', 'models/props.glb', 'models/rogue_hooded.glb', 'models/mage.glb', 'models/knight.glb', 'models/barbarian.glb'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES))); });
 self.addEventListener('activate', e => e.waitUntil((async () => { for (const k of await caches.keys()) if (k.startsWith('emberwick-') && k != CACHE) await caches.delete(k); await self.clients.claim(); })()));
 self.addEventListener('fetch', e => {

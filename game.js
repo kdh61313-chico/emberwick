@@ -503,7 +503,7 @@ $('#cp').onclick = async () => { const u = new URL(location.href); u.searchParam
 { const c = cleanCode(new URLSearchParams(location.search).get('room')); if (c.length == 5) { $('#codeIn').value = c; $('#coop').open = true; $('#coopMsg').textContent = '초대를 받았습니다. 이름을 적고 들어가기를 누르세요.'; } } $('#back').onclick = () => { start(0, false); die('불씨를 거두었습니다.'); }; $('#pauseB').onclick = () => showMenu('일시정지');
 document.addEventListener('pointerlockchange', () => { if (!document.pointerLockElement && mode == 'play' && !isT) showMenu('일시정지'); });
 addEventListener('blur', () => { if (mode == 'play') showMenu('일시정지'); });
-addEventListener('keydown', e => { if (e.target.tagName == 'INPUT') return; if (e.code == 'KeyQ' && !e.repeat) ping(); if (mode == 'play' && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = 1; if (/^Shift/.test(e.code) && mode == 'play') tog = SET.tog && !tog; if (e.code == 'Space' && mode == 'play') G.jumpBuf = .15; if (/^Digit[1234]$/.test(e.code)) G.pick && mode == 'play' ? choose(+e.code[5] - 1) : use(+e.code[5] - 1); if (e.code == 'KeyF') act(); if (e.code == 'KeyC') sit(); if (e.code == 'KeyT') cheer(); if (e.code == 'KeyM') { if (snd) snd.mute = !snd.mute; say(snd?.mute ? '소리 끔' : '소리 켬', 1); } if (e.code == 'Escape' && mode == 'play') showMenu('일시정지'); });
+addEventListener('keydown', e => { if (e.target.tagName == 'INPUT') return; if (e.code == 'KeyQ' && !e.repeat) ping(); if (mode == 'play' && ['Space', 'ArrowUp', 'ArrowDown'].includes(e.code)) e.preventDefault(); if (e.repeat) return; keys[e.code] = 1; if (/^Shift/.test(e.code) && mode == 'play') tog = SET.tog && !tog; if (e.code == 'Space' && mode == 'play') G.jumpBuf = .15; if (/^Digit[1234]$/.test(e.code)) G.pick && mode == 'play' ? choose(+e.code[5] - 1) : use(+e.code[5] - 1); if (e.code == 'KeyF') act(); if (e.code == 'KeyC') sit(); if (e.code == 'KeyP') photo(); if (e.code == 'KeyT') cheer(); if (e.code == 'KeyM') { if (snd) snd.mute = !snd.mute; say(snd?.mute ? '소리 끔' : '소리 켬', 1); } if (e.code == 'Escape' && mode == 'play') showMenu('일시정지'); });
 addEventListener('keyup', e => keys[e.code] = 0);
 let mGrab = false, tGrab = false, tHelp = false, st = { x: 0, y: 0 };
 ren.domElement.addEventListener('mousedown', e => { if (mode != 'play' || isT) return; if (!document.pointerLockElement) lock(); if (e.button == 0) { mGrab = true; tog = SET.tog && !tog; } }); addEventListener('mouseup', () => mGrab = false);
@@ -544,11 +544,22 @@ function skyFx(dt, T) {
 }
 // picture quality: drops by itself when the frame rate does
 const Q = ['자동', '높음', '낮음']; let qMode = clamp(+ls('emberwick-q') || 0, 0, 2), qLv = 0, slow = 0, frames = 0;
-function setQ(l) { qLv = l; ren.setPixelRatio(Math.min(devicePixelRatio, [isT ? 1.35 : 1.6, 1.1, .8][l])); sun.castShadow = l < 2; rockMat.u.det.value = l < 2 ? 1 : 0; size(); }
+let dyn = 1, calm = 0, wait = 6; const ratio = () => ren.setPixelRatio(Math.max(.5, Math.min(devicePixelRatio, [isT ? 1.35 : 1.6, 1.1, .8][qLv]) * dyn));
+function setQ(l) { qLv = l; dyn = 1; calm = 0; ratio(); ren.shadowMap.autoUpdate = l == 0 && !isT; ren.shadowMap.needsUpdate = true; sun.castShadow = l < 2; rockMat.u.det.value = l < 2 ? 1 : 0; size(); }
 for (const [id, k] of [['#sSens', 'sens'], ['#sMus', 'music'], ['#sFx', 'fx']]) { $(id).value = SET[k]; $(id).oninput = e => { SET[k] = +e.target.value; applySet(true); }; }
 for (const [id, k] of [['#sInv', 'inv'], ['#sTog', 'tog']]) { $(id).checked = SET[k]; $(id).onchange = e => { SET[k] = e.target.checked; applySet(true); }; } applySet();
 function pickQ(i) { qMode = i; ls('emberwick-q', i); $('#q').textContent = '화질: ' + Q[i]; setQ(i == 2 ? 2 : 0); slow = frames = 0; }
-function watchQ(ms) { if (qMode || document.hidden || mode != 'play' || ms > 400) return; slow += ms; if (++frames < 90) return; const avg = slow / frames; slow = frames = 0; if (avg > 27 && qLv < 2) setQ(qLv + 1); }
+// resolution follows the frame time in small steps; only when that is not enough does the detail level drop
+function watchQ(ms) { if (qMode || document.hidden || mode != 'play' || ms > 400) return; slow += ms; if (++frames < 45) return; const avg = slow / frames; slow = frames = 0;
+  if (avg > 23) { calm = 0; if (dyn > .72) { if (dyn < 1) wait = Math.min(60, wait * 2); dyn = Math.max(.7, dyn * (avg > 34 ? .78 : .88)); ratio(); size(); } else if (qLv < 2) setQ(qLv + 1); }
+  else if (avg < 18 && dyn < 1 && ++calm >= wait) { calm = 0; dyn = Math.min(1, dyn * 1.1); ratio(); size(); } }
+// photo: one clean frame with a caption, shared on phones and saved elsewhere
+let shooting = false;
+async function photo() { if (shooting || mode != 'play') return; shooting = true; const pr = ren.getPixelRatio(); try { ren.setPixelRatio(Math.min(2, 1600 / innerWidth)); size(); ren.render(scene, cam); const a = ren.domElement, c = document.createElement('canvas'), g = c.getContext('2d'), k = c.width = a.width; c.height = a.height; g.drawImage(a, 0, 0); const f = Math.max(15, Math.min(k, c.height) * .035), h = f * 3.4, sh = g.createLinearGradient(0, c.height - h, 0, c.height); sh.addColorStop(0, '#0d182600'); sh.addColorStop(1, '#0d1826d0'); g.fillStyle = sh; g.fillRect(0, c.height - h, k, h); g.fillStyle = '#ffcf8a'; g.font = `800 ${f * 1.15}px sans-serif`; g.fillText('EMBERWICK', f, c.height - f); g.fillStyle = '#f4ecdc'; g.font = `600 ${f * .8}px sans-serif`; g.textAlign = 'right'; g.fillText(`${ZONES[zoneOf(G.y)].n} · ${Math.max(0, Math.round(G.y))}m · ${fmt(G.t)}`, k - f, c.height - f);
+    ren.setPixelRatio(pr); size(); sfx('get'); $('#flash').classList.remove('go'); void $('#flash').offsetWidth; $('#flash').classList.add('go');
+    const b = await new Promise(ok => c.toBlob(ok, 'image/jpeg', .9)), file = new File([b], `emberwick-${Math.round(G.y)}m.jpg`, { type: 'image/jpeg' }); if (isT && navigator.canShare?.({ files: [file] })) { try { await navigator.share({ files: [file] }); return; } catch (e) { if (e.name == 'AbortError') return; } }
+    const l = document.createElement('a'); l.href = URL.createObjectURL(b); l.download = file.name; l.click(); setTimeout(() => URL.revokeObjectURL(l.href), 5000); say('사진을 저장했습니다', 1.8); } catch { say('사진을 찍지 못했습니다', 1.8); } finally { if (ren.getPixelRatio() != pr) { ren.setPixelRatio(pr); size(); } shooting = false; } }
+$('#shotB').onclick = photo;
 function effects(dt, T) {
   moth.visible = !!G.moth && mode != 'menu'; if (moth.visible) { const m = G.moth; moth.position.set(m.x, m.y, m.z); moth.rotation.y = Math.atan2(G.x - m.x || Math.sin(G.face), G.z - m.z || Math.cos(G.face)); const f = Math.sin(T * (m.on ? 34 : 17)) * .85; wings[0].rotation.z = f; wings[1].rotation.z = -f; }
   ambience(); const f = Math.floor(G.walk / Math.PI); if (f != foot) { foot = f; if (mode == 'play' && G.ground && !G.n) { sfx('step'); if (G.ground) puff(G.x, G.y + .05, G.z, 1, 0xd8cbb8, .6); } }
@@ -562,6 +573,7 @@ function effects(dt, T) {
   shake = Math.max(0, shake - dt);
 }
 let hudT = 0, cullT = 0;
+let odd = false;
 function render(dt, T) {
   effects(dt, T); coopFrame(dt, T); drawRopes(); wispFrame(dt, T); if (G.fx == 4 && mode == 'play') cam.up.set(Math.sin(T * 1.1) * .16, 1, 0); else cam.up.set(0, 1, 0); teach(); skyFx(dt, T);
   document.body.classList.toggle('co', !!room && running); const menu = mode == 'menu', z = zoneOf(G.y), k = 1 - Math.exp(-dt * 1.2);
@@ -591,7 +603,7 @@ function render(dt, T) {
   // hud
   if (!menu && (hudT -= dt) < 0) { hudT = .1; $('#zone').textContent = ZONES[z].n; $('#alt').textContent = `${Math.max(0, Math.round(G.y))} / ${H}m`; $('#time').textContent = `${fmt(G.t)} · 불씨 ${G.sparks}/12${G.sky ? ' · ' + SKY[G.sky].n : ''}`; $('#oil').style.width = G.oil + '%'; $('#sta').style.width = G.sta + '%'; $('#sta').className = G.sta < 25 ? 'low' : ''; $('#boons').textContent = [...(room ? [] : [G.wisp ? '반디 ✦' : '반디 지침']), ...(G.fx ? [`${TASTE[G.fx][0]} ${Math.ceil(G.fxT)}초`] : []), ...G.boons.map(i => BOONS[i][0])].join(' · '); { const a = findAct(), b = $('#act'); b.hidden = !a; if (a) b.textContent = (isT ? '' : 'F  ') + a[1]; } $('#staT').textContent = '빛 ' + Math.ceil(G.sta); $('#oilT').textContent = '기름 ' + Math.ceil(G.oil); $('#railMe').style.bottom = clamp(G.y / H, 0, 1) * 97 + '%'; $('#railInk').style.height = clamp(G.ink / H, 0, 1) * 100 + '%'; document.querySelectorAll('#items button').forEach((b, i) => { b.lastElementChild.textContent = G.items[i]; b.classList.toggle('none', !G.items[i]); }); }
   $('#vig').style.opacity = menu ? 0 : Math.max(G.hurt * .9, G.sta < 20 ? .5 : 0, G.y - G.ink < 4 ? .7 : 0);
-  if ((msgT -= dt) < 0) $('#msg').style.opacity = 0; ren.render(scene, cam);
+  if ((msgT -= dt) < 0) $('#msg').style.opacity = 0; if (!ren.shadowMap.autoUpdate) ren.shadowMap.needsUpdate = odd = !odd; ren.render(scene, cam);
 }
 let baseFov = 62; function size() { ren.setSize(innerWidth, innerHeight, false); cam.aspect = innerWidth / innerHeight; cam.fov = baseFov = cam.aspect < 1 ? 74 : 62; cam.updateProjectionMatrix(); } addEventListener('resize', size); size();
 let last = performance.now(), acc = 0; const DT = 1 / 90;
@@ -605,7 +617,7 @@ try {
   build(daily); reset(); $('#play').disabled = $('#rand').disabled = false; showMenu(); requestAnimationFrame(loop);
 } catch (e) { console.error(e); $('#play').textContent = '불러오지 못했습니다. 새로고침해 주세요'; }
 // small hook for automated play-testing
-window.__ember = { get level() { return level; }, get chests() { return chests; }, get fruits() { return fruits; }, get bells() { return bells; }, W, wisp, callWisp, get temper() { return temper; }, temperOf, ring, ropes, taste, eat, act, SET, chart, get pad() { return pad; }, get snd() { return snd; }, get q() { return qLv; }, setQ, get tint() { return tint; }, get got() { return got; }, skyAt, get room() { return room; }, get pals() { return pals; }, get daily() { return daily; },  ren, setHero,  get G() { return G; }, get solids() { return solids; }, get camps() { return camps; }, field, normal, floorAt, roomy, surface, caves, get crumbs() { return crumbs; }, get drafts() { return drafts; }, get pickups() { return pickups; }, get mode() { return mode; }, start, showMenu, use, H, sim(n) { for (let i = 0; i < n && mode == 'play'; i++) { readInput(); step(DT); } }, view(y, p, d) { yaw = y; pitch = p; dist = d; } };
+window.__ember = { get level() { return level; }, get chests() { return chests; }, get fruits() { return fruits; }, get bells() { return bells; }, W, wisp, callWisp, watchQ, photo, get rig() { return rig; }, get dyn() { return dyn; }, get temper() { return temper; }, temperOf, ring, ropes, taste, eat, act, SET, chart, get pad() { return pad; }, get snd() { return snd; }, get q() { return qLv; }, setQ, get tint() { return tint; }, get got() { return got; }, skyAt, get room() { return room; }, get pals() { return pals; }, get daily() { return daily; },  ren, setHero,  get G() { return G; }, get solids() { return solids; }, get camps() { return camps; }, field, normal, floorAt, roomy, surface, caves, get crumbs() { return crumbs; }, get drafts() { return drafts; }, get pickups() { return pickups; }, get mode() { return mode; }, start, showMenu, use, H, sim(n) { for (let i = 0; i < n && mode == 'play'; i++) { readInput(); step(DT); } }, view(y, p, d) { yaw = y; pitch = p; dist = d; } };
 // installable, and playable offline after the first visit
 if ('serviceWorker' in navigator && !/[?&]nosw/.test(location.search)) { const go = () => navigator.serviceWorker.register('./sw.js').catch(() => {}); document.readyState == 'complete' ? go() : addEventListener('load', go); }
 let ask = null; addEventListener('beforeinstallprompt', e => { e.preventDefault(); ask = e; $('#install').hidden = false; }); addEventListener('appinstalled', () => { ask = null; $('#install').hidden = true; });
