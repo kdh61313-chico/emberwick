@@ -1,7 +1,7 @@
 // Peer-to-peer rooms. The player who opens the room is the hub; everyone else connects to them.
 // PeerJS' public broker only introduces the browsers to each other: game data never passes through it
 // (unless a strict network forces a relay). A different broker can be set with ?broker=host:port.
-const PREFIX = 'emberwick1-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 4;
+const PREFIX = 'emberwick2-', ABC = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', MAX = 4;
 export const cleanCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 5);
 const newCode = () => [...crypto.getRandomValues(new Uint8Array(5))].map(v => ABC[v % ABC.length]).join('');
 const script = () => window.Peer ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = './lib/peerjs.min.js'; s.onload = ok; s.onerror = no; document.head.append(s); });

@@ -20,7 +20,7 @@ export function propMesh(name, size = 0, own = false) { // size: scale so the lo
 }
 export class Instances { // grouped by model, height band and side of the tower so most of it can be culled
   constructor() { this.m = new Map(); }
-  add(name, matrix, color, solid = true) { const p = new THREE.Vector3().setFromMatrixPosition(matrix), band = Math.floor(p.y / 12), sec = Math.floor((Math.atan2(p.x, p.z) / Math.PI + 1) * 4) % 8, k = [name, band, sec, +solid].join(); let l = this.m.get(k); if (!l) this.m.set(k, l = { name, band, solid, a: [] }); l.a.push([matrix, color]); }
+  add(name, matrix, color, solid = true) { const p = new THREE.Vector3().setFromMatrixPosition(matrix), band = Math.floor(p.y / 12), sec = Math.floor((Math.atan2(p.x, p.z) / Math.PI + 1) * 7) % 14, k = [name, band, sec, +solid].join(); let l = this.m.get(k); if (!l) this.m.set(k, l = { name, band, solid, a: [] }); l.a.push([matrix, color]); }
   flush(parent) { const out = [], c = new THREE.Color();
     for (const { name, band, solid, a } of this.m.values()) { const p = props[name], m = new THREE.InstancedMesh(p.geo, p.mat, a.length); a.forEach(([x, col], i) => { m.setMatrixAt(i, x); m.setColorAt(i, c.set(col ?? 0xffffff)); }); m.castShadow = solid; m.receiveShadow = true; m.computeBoundingSphere(); m.userData.y = band * 12 + 6; m.userData.shared = true; m.userData.name = name; parent.add(m); out.push(m); }
     return out; }
