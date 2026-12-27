@@ -78,3 +78,4 @@ body.mag:not(.co) #bCheer{display:block;border-color:#ffb454!important}
 #fin{position:absolute;left:50%;top:auto;bottom:84px;transform:translateX(-50%);width:min(320px,60vw);height:10px;border-radius:5px;background:#0b1320aa;overflow:hidden}#fin[hidden]{display:none}#fin i{display:block;height:100%;width:0;background:#ffe28a}
 body.t #fin{bottom:auto;top:20px;width:34vw}
 #story{list-style:none;margin:10px 0;padding:0;display:grid;gap:6px}#story[hidden]{display:none}#story li{background:#101c2ecc;border-left:4px solid #ffb454;border-radius:6px;padding:8px 12px}#story b{display:block;color:#ffd98a}#story span{font-size:14px}
+#items .sp{box-shadow:inset 0 0 0 2px #ffb45488}#items .sp[hidden]{display:none}

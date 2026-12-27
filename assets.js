@@ -5,14 +5,14 @@ import { mergeGeometries } from './lib/jsm/utils/BufferGeometryUtils.js';
 const loader = new GLTFLoader(), mats = new Map();
 export const props = {};
 export async function loadProps() {
-  const g = await loader.loadAsync('./models/props.glb'); g.scene.updateMatrixWorld(true);
+  for (const g of await Promise.all(['props', 'food'].map(n => loader.loadAsync(`./models/${n}.glb`)))) { g.scene.updateMatrixWorld(true);
   for (const n of g.scene.children) {
     const geos = []; let mat;
     n.traverse(o => { if (!o.isMesh) return; const q = new THREE.BufferGeometry(); for (const a of ['position', 'normal', 'uv']) q.setAttribute(a, o.geometry.attributes[a]); q.setIndex(o.geometry.index); geos.push(q.clone().applyMatrix4(o.matrixWorld));
       const k = o.material.map?.source.uuid || o.material.uuid; if (!mats.has(k)) mats.set(k, new THREE.MeshLambertMaterial({ map: o.material.map, side: o.material.side })); mat = mats.get(k); });
     if (!geos.length) continue; const geo = mergeGeometries(geos); geo.computeBoundingBox();
     props[(n.userData.name || n.name).replace('@', '')] = { geo, mat, box: geo.boundingBox, size: geo.boundingBox.getSize(new THREE.Vector3()) };
-  }
+  } }
 }
 export const loadCharacter = n => loader.loadAsync(`./models/${n}.glb`);
 export function propMesh(name, size = 0, own = false) { // size: scale so the longest side matches
