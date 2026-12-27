@@ -33,6 +33,7 @@ export class Sound {
       case 'land': this.noise(.14, .6, 300, { q: .6, to: 120 }); this.tone(85, .16, .5, { to: 42 }); break;
       case 'hurt': this.noise(.25, .8, 260, { q: .6, to: 90 }); this.tone(95, .35, .7, { to: 34 }); this.tone(310 * j, .18, .12, { type: 'triangle', to: 170, at: .03 }); break;
       case 'rumble': this.noise(1.1, .8, 90 * j, { q: .6, to: 45, att: .15 }); this.tone(38, 1, .25); break;
+      case 'rail': [0, .07].forEach(at => this.noise(.05, .3, 900 * j, { q: 3, to: 500, at })); break;
       case 'crack': [0, .09, .26].forEach(at => this.noise(.06, .7, 1500 * j, { q: 1.4, to: 600, at })); break;
       case 'fall': for (let i = 0; i < 7; i++) this.noise(.2, .4, 200 + R() * 500, { q: .8, at: i * .07 * R() * 2, to: 120 }); break;
       case 'tick': [0, .22, .44].forEach(at => { this.noise(.08, .5, 380, { q: 4, at }); this.tone(190, .09, .2, { at, to: 140 }); }); break;
