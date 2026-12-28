@@ -1,6 +1,7 @@
 // The mountain: a sampled distance field. The same grid drives the mesh and the physics,
 // so cliffs, shelves, overhangs and caves can all be walked on or climbed.
 import * as THREE from 'three';
+import { grit, WEB } from './look.js';
 export const ZH = 180, H = ZH * 4, BASE = 152, CELL = 1.45, EXT = 178, Y0 = -9; // zone height, summit, foot radius
 const N = Math.ceil(EXT * 2 / CELL) + 1, NY = Math.ceil((H + 16 - Y0) / CELL) + 1, F = new Int16Array(N * N * NY), K = 1e-4, TA = 540, CAP = 3; // distances are stored in tenths of a millimetre to stay light on phones
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, lerp = (a, b, t) => a + (b - a) * t;
@@ -65,28 +66,34 @@ export const noise3 = noise, grid = F;
 
 // Rock surface drawn entirely in the shader: strata, cracks, soft tops and baked shade. No image files.
 export function rockMaterial(ROCK, DARK, TOP) {
-  const c = a => ({ value: a.map(v => new THREE.Color(v)) }), m = new THREE.MeshLambertMaterial(); m.u = { rk: c(ROCK), dk: c(DARK), tp: c(TOP), det: { value: 1 } };
+  const c = a => ({ value: a.map(v => new THREE.Color(v)) }), m = new THREE.MeshLambertMaterial(); m.u = { rk: c(ROCK), dk: c(DARK), tp: c(TOP), det: { value: 1 }, grit: { value: grit }, wl: { value: -9 }, wt: { value: 0 }, wb: { value: 1 }, sky: { value: new THREE.Color(0x6fb3b5) } };
   m.onBeforeCompile = s => { Object.assign(s.uniforms, m.u);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute float ao;varying float vAo;varying vec3 vP,vN;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvAo=ao;vP=position;vN=normal;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>
-      varying float vAo;varying vec3 vP,vN;uniform vec3 rk[4],dk[4],tp[4];uniform float det;
+      varying float vAo;varying vec3 vP,vN;uniform vec3 rk[4],dk[4],tp[4];uniform float det,wl,wt,wb;uniform vec3 sky;uniform sampler2D grit;${WEB}
+      vec4 tri(vec3 p,vec3 w,out vec3 g){vec4 a=texture2D(grit,p.zy),b=texture2D(grit,p.xz),c=texture2D(grit,p.xy);a.xy-=.502;b.xy-=.502;c.xy-=.502;g=vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z;return a*w.x+b*w.y+c*w.z;}
       float hh(vec3 p){p=fract(p*.3183099+.1);p*=17.;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
       float vn(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(mix(hh(i),hh(i+vec3(1,0,0)),f.x),mix(hh(i+vec3(0,1,0)),hh(i+vec3(1,1,0)),f.x),f.y),mix(mix(hh(i+vec3(0,0,1)),hh(i+vec3(1,0,1)),f.x),mix(hh(i+vec3(0,1,1)),hh(i+vec3(1,1,1)),f.x),f.y),f.z);}`)
     .replace('#include <normal_fragment_maps>', `
       vec3 fn=normalize(cross(dFdx(vP),dFdy(vP)));vec3 wn=normalize(mix(normalize(vN),fn,.38));
       float dist=length(vViewPosition),fade=det*(1.-smoothstep(45.,110.,dist));
-      float big=vn(vP*.055),mid=vn(vP*vec3(.32,.5,.32)),fine=.5,grain=.5;
-      if(fade>.01){fine=vn(vP*vec3(1.3,3.1,1.3)+mid*2.);grain=vn(vP*7.);fine=mix(.5,fine,fade);grain=mix(.5,grain,fade);}
+      float big=vn(vP*.055),mid=vn(vP*vec3(.32,.5,.32)),fine=.5,grain=.5;vec3 bw=pow(abs(wn),vec3(4.)),g1=vec3(0.),g2=vec3(0.);bw/=bw.x+bw.y+bw.z;vec4 s1=vec4(0.,0.,.8,.55),s2=s1;if(det>.5){s1=tri(vP*.13,bw,g1);s2=tri(vP*.46,bw,g2);}
+      if(fade>.01){fine=vn(vP*vec3(1.3,3.1,1.3)+mid*2.);grain=s2.w;fine=mix(.5,fine,fade);grain=mix(.5,grain,fade);}
       float w=vP.y+10.*(big-.5)+3.*(mid-.5),zf=clamp(w/${ZH}.,0.,3.999);int zi=int(zf);int zj=min(zi+1,3);float zt=smoothstep(.86,1.,fract(zf));
       vec3 R=mix(rk[zi],rk[zj],zt),D=mix(dk[zi],dk[zj],zt),T=mix(tp[zi],tp[zj],zt);
       float bed=.5+.5*sin(vP.y*1.25+big*9.+mid*2.5);float crack=smoothstep(.18,.42,fine);
       vec3 col=mix(D,R,clamp(.25+.45*bed+.55*(mid-.3)+.35*(fine-.5),0.,1.));col*=mix(1.,.66+.34*crack,fade)*(.9+.2*grain);
       float top=smoothstep(.6,.74,wn.y+(fine-.5)*.22+(mid-.5)*.2);if(vP.y<2.4)T=mix(T,vec3(.62,.47,.27),smoothstep(2.4,.9,vP.y+mid*1.2));
-      col=mix(col,T*(.72+.42*mid+.22*grain),top);
+      // ground: worn earth, damp stains and pebbles break up the green, the snow and the sand
+      float stain=vn(vP*.21+7.),spot=smoothstep(.54,.7,stain+(s1.w-.5)*.55),dry=smoothstep(.6,.74,vn(vP*.47+31.)+(s2.w-.5)*.5);vec3 G=T*(.66+.42*mid+.45*(s2.w-.4)*fade+.3*(s1.w-.5));G=mix(G,G*vec3(.62,.50,.40),spot*.75);G=mix(G,G*vec3(1.28,1.18,.86),dry*.5);if(vP.y<2.4)G*=1.+.07*sin(dot(vP.xz,vec2(2.6,1.1))+mid*7.)*fade;
+      G*=1.-.3*smoothstep(.5,.8,min(G.r,min(G.g,G.b)));col=mix(col*(.74+.5*s1.w),G,top);col*=mix(1.,smoothstep(.2,.55,s2.w)*.5+.5,fade*(1.-top*.65))*mix(1.,smoothstep(.25,.55,s1.w)*.45+.55,det*(1.-top*.65));
+      // where it shines: ice sheets, ore veins, rock wetted by the rising dark
+      float icy=clamp(1.-abs(w/${ZH}.-2.5)*2.6+.8,0.,1.)*smoothstep(.38,.6,mid+(s1.z-.6)*.5),ore=clamp(1.6-abs(w/${ZH}.-1.5)*2.6,0.,1.)*smoothstep(.93,.99,bed)*(1.-top),wet=smoothstep(4.5,.2,vP.y-wl+mid*2.5);
+      eRough=clamp(mix(.62+.45*s1.z,.95,top*.6),.3,1.);eRough=mix(eRough,.16+.2*s2.z,icy*(1.-top*.5));eRough=mix(eRough,.3,ore);eRough=mix(eRough,.15+.15*s2.z,wet);if(det<.5)eRough=1.;col*=1.-.42*wet;col=mix(col,col*vec3(1.5,1.2,.7),ore*.6);eThin=icy*.22;eSky=sky;eRim=.3*(1.-wet);
       float sh=mix(vAo,1.,.05);col*=mix(vec3(.42,.46,.62),vec3(1.),sh)*mix(.62,1.,sh);
       diffuseColor.rgb=col;
-      if(fade>.01){vec3 t1=normalize(cross(wn,abs(wn.y)<.9?vec3(0.,1.,0.):vec3(1.,0.,0.))),t2=cross(wn,t1);float e=.12;vec3 k=vec3(1.3,3.1,1.3),q=vP*k+mid*2.;float f0=vn(q),a=vn(q+t1*k*e)-f0,b=vn(q+t2*k*e)-f0;wn=normalize(wn-(t1*a+t2*b)*(2.*fade*(1.-top*.7)));
-        float nr=1.-smoothstep(9.,26.,dist);if(nr>.01){vec3 p2=vP*vec3(4.6,7.5,4.6)+fine*1.5;float g0=vn(p2),ga=vn(p2+t1*.35)-g0,gb=vn(p2+t2*.35)-g0,g3=vn(vP*23.);wn=normalize(wn-(t1*ga+t2*gb)*1.5*nr*(1.-top*.5));diffuseColor.rgb*=mix(1.,(.62+.5*smoothstep(.15,.6,g0))*(.86+.28*g3),nr*(1.-top*.45));}}
+      wn=normalize(wn+(g1*1.5+g2*1.15*mix(.35,1.,fade))*det*(1.-top*.72)*(1.-.55*icy));
+      float under=(.16*smoothstep(11.,1.,vP.y-wl)+.84*smoothstep(1.2,-1.,vP.y-wl)+.45*smoothstep(7.,.5,vP.y-wl)*(1.-top))*wb;if(under>.01&&det>.5){vec2 cu=abs(fn.y)>.55?vP.xz:vec2(vP.x+vP.z,vP.y*1.3);totalEmissiveRadiance+=diffuseColor.rgb*vec3(.75,1.25,1.2)*web(cu*1.05,wt*.9)*under*1.1;}
       normal=normalize((viewMatrix*vec4(wn,0.)).xyz);`); };
   return m;
 }
