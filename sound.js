@@ -16,7 +16,7 @@ export class Sound {
     this.mus = c.createGain(); this.mus.gain.value = .55; this.mus.connect(this.out); this.mus.connect(this.echo);
     this.amb = c.createGain(); this.amb.connect(this.out);
     const bed = (type, q) => { const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = this.nb; s.loop = true; f.type = type; f.Q.value = q; g.gain.value = 0; s.connect(f).connect(g).connect(this.amb); s.start(); return { f: f.frequency, g: g.gain }; };
-    this.wind = bed('bandpass', .7); this.rain = bed('highpass', .2); this.rain.f.value = 2600; this.deep = bed('lowpass', 2); this.deep.f.value = 90; this.next = c.currentTime + .3; this.beat = 0; this.heart = 0;
+    this.wind = bed('bandpass', .7); this.rain = bed('highpass', .2); this.rain.f.value = 2600; this.water = bed('bandpass', .35); this.water.f.value = 1100; this.deep = bed('lowpass', 2); this.deep.f.value = 90; this.next = c.currentTime + .3; this.beat = 0; this.heart = 0;
   }
   volume(music, fx) { const t = this.c.currentTime; this.mus.gain.setTargetAtTime(.55 * music, t, .05); this.fx.gain.setTargetAtTime(fx, t, .05); this.amb.gain.setTargetAtTime(fx, t, .05); }
   tone(m, d, v, { type = 'sine', to = 0, at = 0, bus = this.fx, att = .006, cut = 0 } = {}) { const c = this.c, t = (this.when ?? c.currentTime) + at, o = c.createOscillator(), g = c.createGain(); o.type = type; o.frequency.setValueAtTime(m, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(.0001, t); g.gain.linearRampToValueAtTime(v, t + att); g.gain.exponentialRampToValueAtTime(.0001, t + d); let n = o; if (cut) { n = c.createBiquadFilter(); n.frequency.setValueAtTime(cut, t); n.frequency.exponentialRampToValueAtTime(Math.max(200, cut * .3), t + d); o.connect(n); } n.connect(g).connect(bus); o.start(t); o.stop(t + d + .03); }
@@ -39,6 +39,7 @@ export class Sound {
       case 'fall': for (let i = 0; i < 7; i++) this.noise(.2, .4, 200 + R() * 500, { q: .8, at: i * .07 * R() * 2, to: 120 }); break;
       case 'tick': [0, .22, .44].forEach(at => { this.noise(.08, .5, 380, { q: 4, at }); this.tone(190, .09, .2, { at, to: 140 }); }); break;
       case 'bell': [[1, 4, .3], [2.0, 3, .16], [2.76, 2.2, .14], [5.4, 1, .07]].forEach(([k, d, v]) => { this.tone(196 * k, d, v); this.tone(196.9 * k, d, v * .5, { at: .01 }); }); this.noise(.05, .3, 2400); break;
+      case 'sip': for (let i = 0; i < 4; i++) this.tone(420 + i * 130, .12, .07, { to: 760 + i * 170, at: i * .1 }); this.noise(.5, .05, 1800, { to: 900 }); break;
       case 'flap': for (let i = 0; i < 5; i++) this.noise(.05, .12, 700 * j, { q: 1.5, at: i * .06, to: 400 }); break;
       case 'latch': this.noise(.3, .3, 1800, { q: 3, to: 500 }); this.tone(233, .5, .13, { type: 'triangle', to: 196 }); break;
       case 'shoo': this.noise(.25, .4, 600, { q: .8, to: 2400, att: .03 }); this.chime([74, 81], .06, .5, .1); break;
