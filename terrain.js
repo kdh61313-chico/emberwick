@@ -4,11 +4,11 @@ import * as THREE from 'three';
 export const ZH = 180, H = ZH * 4, BASE = 152, CELL = 1.45, EXT = 178, Y0 = -9; // zone height, summit, foot radius
 const N = Math.ceil(EXT * 2 / CELL) + 1, NY = Math.ceil((H + 16 - Y0) / CELL) + 1, F = new Int16Array(N * N * NY), K = 1e-4, TA = 540, CAP = 3; // distances are stored in tenths of a millimetre to stay light on phones
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v)), sm = (a, b, v) => { v = clamp((v - a) / (b - a), 0, 1); return v * v * (3 - 2 * v); }, lerp = (a, b, t) => a + (b - a) * t;
-let perm = new Uint8Array(512);
+let perm = new Uint8Array(512); const len3 = (x, y, z) => Math.sqrt(x * x + y * y + z * z);
 function noise(x, y, z) { // value noise, -1..1
   const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); x -= X; y -= Y; z -= Z; x = x * x * (3 - 2 * x); y = y * y * (3 - 2 * y); z = z * z * (3 - 2 * z);
-  const h = (a, b, c) => perm[perm[perm[(X + a) & 255] + ((Y + b) & 255)] + ((Z + c) & 255)];
-  return lerp(lerp(lerp(h(0, 0, 0), h(1, 0, 0), x), lerp(h(0, 1, 0), h(1, 1, 0), x), y), lerp(lerp(h(0, 0, 1), h(1, 0, 1), x), lerp(h(0, 1, 1), h(1, 1, 1), x), y), z) / 127.5 - 1; }
+  const P = perm, a = X & 255, b = (X + 1) & 255, c = Y & 255, d = (Y + 1) & 255, e = Z & 255, f = (Z + 1) & 255, A = P[a], B = P[b], q = P[A + c], r = P[B + c], s = P[A + d], t = P[B + d];
+  const u = P[q + e], v = P[s + e], w = P[q + f], g = P[s + f], m = u + (P[r + e] - u) * x, n = v + (P[t + e] - v) * x, k = w + (P[r + f] - w) * x, l = g + (P[t + f] - g) * x, M = m + (n - m) * y; return (M + (k + (l - k) * y - M) * z) / 127.5 - 1; }
 export let caves = [], spires = [];
 const turn = d => Math.abs(Math.atan2(Math.sin(d), Math.cos(d)));
 export function shape(seed, rnd, path) { // path(y): bearing of the lantern trail, which is kept free of roofs
@@ -23,19 +23,21 @@ export function shape(seed, rnd, path) { // path(y): bearing of the lantern trai
   spires = []; for (let i = 0; i < 31; i++) { const y = 2 + i * 21 + rnd() * 8, a = path(y) + (rnd() < .5 ? -1 : 1) * (.8 + rnd() * 2.2), h = 13 + rnd() * 12, R = radius(prof, a, y + h * .5) + 2.5 + rnd() * 2; spires.push({ a: [Math.sin(a) * R, y - 5, Math.cos(a) * R], b: [Math.sin(a + .03) * (R - 1), y + h, Math.cos(a + .03) * (R - 1)], r0: 4, r1: 1.7, y0: y - 9, y1: y + h + 3, tower: true }); }
   for (let i = 0; i < 24; i++) { const y = 26 + i * 27 + rnd() * 8, a = path(y) + (rnd() < .5 ? -1 : 1) * (1 + rnd() * 2), d = 9 / radius(prof, a, y), at = (q, up, o) => { const R = radius(prof, q, y) + o; return [Math.sin(q) * R, y + up, Math.cos(q) * R]; }, A = at(a - d, -1, -1), B = at(a - d * .45, 4, 5.5), C = at(a + d * .45, 4.6, 5.5), D = at(a + d, 0, -1); for (const [u, v] of [[A, B], [B, C], [C, D]]) spires.push({ a: u, b: v, r0: 1.7, r1: 1.7, y0: y - 5, y1: y + 9 }); }
   const raw = new Int16Array(F.length), RS = 2600, top = new Float32Array(NY), low = new Float32Array(NY).fill(1e9); for (let a = 0; a < TA; a++) for (let j = 0; j < NY; j++) { const v = prof[a * NY + j]; if (v > top[j]) top[j] = v; if (v < low[j]) low[j] = v; }
-  for (let j = 0, q = 0; j < NY; j++) { const y = Y0 + j * CELL, near = caves.filter(c => y > c.a[1] - 5 && y < c.b[1] + 5), sp = spires.filter(c => y > c.y0 && y < c.y1);
-    for (let k = 0; k < N; k++) { const z = -EXT + k * CELL; for (let i = 0; i < N; i++, q++) { const x = -EXT + i * CELL, r = Math.sqrt(x * x + z * z); if (r > top[j] + 24) { raw[q] = 12 * RS; continue; } if (r < low[j] - 22) { raw[q] = -12 * RS; continue; } let f = r - radius(prof, Math.atan2(x, z), y, j);
+  // bearing and radius are the same for every layer, so work them out once
+  const cR = new Float64Array(N * N), cT = new Float64Array(N * N), cI = new Int16Array(N * N), cJ = new Int16Array(N * N), cF = new Float64Array(N * N); for (let k = 0, q = 0; k < N; k++) for (let i = 0; i < N; i++, q++) { const z = -EXT + k * CELL, x = -EXT + i * CELL; cR[q] = Math.sqrt(x * x + z * z); const t = cT[q] = Math.atan2(x, z), a = ((t / (Math.PI * 2) * TA) % TA + TA) % TA, n = Math.floor(a); cF[q] = a - n; cI[q] = n % TA; cJ[q] = (n + 1) % TA; }
+  for (let j = 0, q = 0; j < NY; j++) { const y = Y0 + j * CELL, far = top[j] + 24, deep = low[j] - 22, py = path(y), near = caves.filter(c => y > c.a[1] - 5 && y < c.b[1] + 5), sp = spires.filter(c => y > c.y0 && y < c.y1);
+    for (let k = 0, w = 0; k < N; k++) { const z = -EXT + k * CELL; for (let i = 0; i < N; i++, q++, w++) { const r = cR[w]; if (r > far) { raw[q] = 12 * RS; continue; } if (r < deep) { raw[q] = -12 * RS; continue; } const x = -EXT + i * CELL, p0 = prof[cI[w] * NY + j]; let f = r - (p0 + (prof[cJ[w] * NY + j] - p0) * cF[w]);
       for (const c of sp) { const dx = x - c.a[0], dz = z - c.a[2]; if (dx * dx + dz * dz > 420) continue; const q = segR(x, y, z, c); if (q < 12) { const k = clamp(.5 + (f - q) / 5, 0, 1); f = lerp(f, q, k) - 2.5 * k * (1 - k); } }
-      if (f < 9 && f > -14) { const calm = sm(5, 13, turn(Math.atan2(x, z) - path(y)) * Math.max(r, 8)), rough = y < 2 || y > H - 5 ? .12 : .3 + .7 * calm; f += rough * (2.9 * noise(x * .075, y * .095, z * .075) + 1.15 * noise(x * .21, y * .19, z * .21));
+      if (f < 9 && f > -14) { let td = Math.abs(cT[w] - py) % (Math.PI * 2); if (td > Math.PI) td = Math.PI * 2 - td; const calm = sm(5, 13, td * Math.max(r, 8)), rough = y < 2 || y > H - 5 ? .12 : .3 + .7 * calm; f += rough * (2.9 * noise(x * .075, y * .095, z * .075) + 1.15 * noise(x * .21, y * .19, z * .21));
         for (const c of near) { const d = Math.min(seg(x, y, z, c.a, c.m), seg(x, y, z, c.m, c.b)); f = Math.max(f, 2.3 - d); } }
       raw[q] = clamp(f, -12, 12) * RS; } } }
   // turn it into an approximate distance
-  const sx = 1, sz = N, sy = N * N, e2 = 2 * CELL; for (let j = 0, q = 0; j < NY; j++) for (let k = 0; k < N; k++) for (let i = 0; i < N; i++, q++) { const v = raw[q] / RS; if (Math.abs(v) > 11.9 || !i || !j || !k || i == N - 1 || k == N - 1 || j == NY - 1) { F[q] = clamp(v, -CAP, CAP) / K; if (j && Math.abs(v) < 12) continue; continue; }
-    const g = Math.hypot(raw[q + sx] - raw[q - sx], raw[q + sz] - raw[q - sz], raw[q + sy] - raw[q - sy]) / e2 / RS; F[q] = clamp(v / Math.max(1, g), -CAP, CAP) / K; }
+  const sx = 1, sz = N, sy = N * N, e2 = 2 * CELL; for (let j = 0, q = 0; j < NY; j++) for (let k = 0; k < N; k++) for (let i = 0; i < N; i++, q++) { const w = raw[q]; if (w > 30940 || w < -30940) { F[q] = w > 0 ? CAP / K : -CAP / K; continue; } const v = w / RS; if (!i || !j || !k || i == N - 1 || k == N - 1 || j == NY - 1) { F[q] = clamp(v, -CAP, CAP) / K; continue; }
+    const gx = raw[q + sx] - raw[q - sx], gz = raw[q + sz] - raw[q - sz], gy = raw[q + sy] - raw[q - sy], g = Math.sqrt(gx * gx + gz * gz + gy * gy) / e2 / RS; F[q] = clamp(v / Math.max(1, g), -CAP, CAP) / K; }
 }
 function radius(prof, a, y, j) { a = ((a / (Math.PI * 2) * TA) % TA + TA) % TA; const i = Math.floor(a), f = a - i; if (j === undefined) j = clamp(Math.round((y - Y0) / CELL), 0, NY - 1); return lerp(prof[i % TA * NY + j], prof[(i + 1) % TA * NY + j], f); }
-function segR(x, y, z, c) { const a = c.a, b = c.b, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - lerp(c.r0, c.r1, t); }
-function seg(x, y, z, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t); }
+function segR(x, y, z, c) { const a = c.a, b = c.b, dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return len3(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t) - lerp(c.r0, c.r1, t); }
+function seg(x, y, z, a, b) { const dx = b[0] - a[0], dy = b[1] - a[1], dz = b[2] - a[2], t = clamp(((x - a[0]) * dx + (y - a[1]) * dy + (z - a[2]) * dz) / (dx * dx + dy * dy + dz * dz), 0, 1); return len3(x - a[0] - dx * t, y - a[1] - dy * t, z - a[2] - dz * t); }
 export function ledge(x, y, z, w = 2.5, d = 2.3) { // flat-topped boss of rock with its top at height y
   const q = 5, i0 = Math.floor((x - q + EXT) / CELL), k0 = Math.floor((z - q + EXT) / CELL), j0 = Math.floor((y - q - Y0) / CELL), m = Math.ceil(q * 2 / CELL), l = Math.hypot(x, z) || 1, ox = x / l, oz = z / l;
   for (let j = Math.max(1, j0); j < Math.min(NY - 1, j0 + m); j++) for (let k = Math.max(1, k0); k < Math.min(N - 1, k0 + m); k++) for (let i = Math.max(1, i0); i < Math.min(N - 1, i0 + m); i++) { const X = -EXT + i * CELL - x, Y = Y0 + j * CELL - y, Z = -EXT + k * CELL - z, o = X * ox + Z * oz, t = X * oz - Z * ox, e = (Math.hypot(t / w, o / d, Math.min(0, Y) / 2.6) - 1) * 2.1, f = Math.max(Y, e), c = j * N * N + k * N + i; if (f < F[c] * K) F[c] = Math.max(-CAP, f) / K; 
@@ -46,10 +48,10 @@ export function rock(x, y, z) { // trilinear distance to the rock
 export function meshes(material) { // naive surface nets, split into chunks for culling
   const A = N * N, id = new Int32Array(A * 2), quads = [], vx = [], chunks = new Map(), out = new THREE.Group();
   const quad = (a, b, c, d, f) => { if (a < 0 || b < 0 || c < 0 || d < 0) return; if (f) quads.push(a, d, c, b); else quads.push(a, b, c, d); };
-  for (let j = 0; j < NY - 1; j++) { const cur = (j & 1) * A, old = A - cur; id.fill(-1, cur, cur + A); for (let k = 0; k < N - 1; k++) for (let i = 0; i < N - 1; i++) { const q = j * A + k * N + i; let m = 0; for (let c = 0; c < 8; c++) if (F[q + (c & 1) + (c >> 1 & 1) * N + (c >> 2) * A] < 0) m |= 1 << c; if (!m || m == 255) continue;
+  for (let j = 0; j < NY - 1; j++) { const cur = (j & 1) * A, old = A - cur; id.fill(-1, cur, cur + A); for (let k = 0; k < N - 1; k++) for (let i = 0, q = j * A + k * N, R = (F[q] < 0 ? 1 : 0) | (F[q + N] < 0 ? 4 : 0) | (F[q + A] < 0 ? 16 : 0) | (F[q + A + N] < 0 ? 64 : 0); i < N - 1; i++, q++) { const L = R; R = (F[q + 1] < 0 ? 1 : 0) | (F[q + N + 1] < 0 ? 4 : 0) | (F[q + A + 1] < 0 ? 16 : 0) | (F[q + A + N + 1] < 0 ? 64 : 0); const m = L | R << 1; if (!m || m == 255) continue;
     let x = 0, y = 0, z = 0, n = 0; for (let c = 0; c < 8; c++) for (let b = 1; b < 8; b <<= 1) { const d = c | b; if (d == c || ((m >> c & 1) == (m >> d & 1))) continue; const fa = F[q + (c & 1) + (c >> 1 & 1) * N + (c >> 2) * A], fb = F[q + (d & 1) + (d >> 1 & 1) * N + (d >> 2) * A], t = fa / (fa - fb); x += (c & 1) + (b == 1 ? t : 0); z += (c >> 1 & 1) + (b == 2 ? t : 0); y += (c >> 2) + (b == 4 ? t : 0); n++; }
     id[cur + k * N + i] = vx.length / 3; vx.push(-EXT + (i + x / n) * CELL, Y0 + (j + y / n) * CELL, -EXT + (k + z / n) * CELL); }
-    if (j) for (let k = 1; k < N - 1; k++) for (let i = 1; i < N - 1; i++) { const p = k * N + i, q = j * A + p, u = cur + p, d = old + p, s = F[q] < 0; if (s != F[q + 1] < 0) quad(id[d - N], id[u - N], id[u], id[d], !s); if (s != F[q + N] < 0) quad(id[d - 1], id[d], id[u], id[u - 1], !s); if (s != F[q + A] < 0) quad(id[u - N - 1], id[u - 1], id[u], id[u - N], !s); } }
+    if (j) for (let k = 1; k < N - 1; k++) for (let i = 1; i < N - 1; i++) { const p = k * N + i, u = cur + p; if (id[u] < 0) continue; const q = j * A + p, d = old + p, s = F[q] < 0; if (s != F[q + 1] < 0) quad(id[d - N], id[u - N], id[u], id[d], !s); if (s != F[q + N] < 0) quad(id[d - 1], id[d], id[u], id[u - 1], !s); if (s != F[q + A] < 0) quad(id[u - N - 1], id[u - 1], id[u], id[u - N], !s); } }
   const nv = vx.length / 3, nm = new Float32Array(nv * 3), ao = new Float32Array(nv), e = .8;
   for (let v = 0; v < nv; v++) { const x = vx[v * 3], y = vx[v * 3 + 1], z = vx[v * 3 + 2]; let a = rock(x + e, y, z) - rock(x - e, y, z), b = rock(x, y + e, z) - rock(x, y - e, z), c = rock(x, y, z + e) - rock(x, y, z - e), l = Math.hypot(a, b, c) || 1; a /= l; b /= l; c /= l; nm[v * 3] = a; nm[v * 3 + 1] = b; nm[v * 3 + 2] = c;
     let o = 0; for (const [h, w] of [[1.1, .28], [2.6, .26]]) o += Math.max(0, h - rock(x + a * h, y + b * h, z + c * h)) / h * w; for (const h of [2, 4, 6.5]) if (rock(x + a * .8, y + h, z + c * .8) < 0) o += .13; ao[v] = Math.max(.22, 1 - o); }
@@ -59,7 +61,7 @@ export function meshes(material) { // naive surface nets, split into chunks for 
   for (const o of chunks.values()) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(o.p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(o.n, 3)); g.setAttribute('ao', new THREE.Float32BufferAttribute(o.a, 1)); g.setIndex(o.i); const m = new THREE.Mesh(g, material); m.castShadow = m.receiveShadow = true; m.userData.rock = true; out.add(m); }
   return out;
 }
-export const noise3 = noise;
+export const noise3 = noise, grid = F;
 
 // Rock surface drawn entirely in the shader: strata, cracks, soft tops and baked shade. No image files.
 export function rockMaterial(ROCK, DARK, TOP) {
