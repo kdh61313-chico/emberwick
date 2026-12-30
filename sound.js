@@ -24,7 +24,7 @@ export class Sound {
   chime(ns, gap, d, v) { ns.forEach((n, i) => { this.tone(mtof(n), d, v, { at: i * gap }); this.tone(mtof(n) * 2.76, d * .35, v * .3, { at: i * gap }); }); }
   note(n, inst, v = 1) { if (this.mute) return; const f = mtof([62, 64, 66, 69, 71][n] + (inst == 1 ? 12 : 0)); // four fireside instruments
     if (inst == 0) { this.tone(f, 1.3, .22 * v); this.tone(f * 5.4, .12, .05 * v); } else if (inst == 1) { this.tone(f, .7, .13 * v, { att: .07 }); this.noise(.5, .02 * v, f, { q: 6, att: .05 }); } else if (inst == 2) { this.tone(f, 1, .2 * v, { type: 'triangle', cut: 2600 }); this.tone(f / 2, .8, .1 * v, { type: 'triangle', cut: 1200 }); } else { this.tone(f * 2, 2, .11 * v); this.tone(f * 5.52, .8, .035 * v); } }
-  play(k, zone = 0) {
+  play(k, zone = 0, v = 0) {
     if (this.mute) return; const j = .88 + R() * .24, snow = zone == 2;
     switch (k) {
       case 'hold': this.noise(.07, .5, 900 * j, { q: .8, to: 350 }); this.tone(150 * j, .07, .22, { to: 80 }); if (R() < .3) this.noise(.25, .08, 3200 * j, { q: 2, at: .06, to: 1500 }); break;
@@ -45,6 +45,8 @@ export class Sound {
       case 'flap': for (let i = 0; i < 5; i++) this.noise(.05, .12, 700 * j, { q: 1.5, at: i * .06, to: 400 }); break;
       case 'latch': this.noise(.3, .3, 1800, { q: 3, to: 500 }); this.tone(233, .5, .13, { type: 'triangle', to: 196 }); break;
       case 'shoo': this.noise(.25, .4, 600, { q: .8, to: 2400, att: .03 }); this.chime([74, 81], .06, .5, .1); break;
+      case 'beat': this.noise(.06, .5, 900, { q: .8, to: 300 }); this.chime([[62, 64, 66, 69, 71, 74, 76, 78, 81][v]], .05, .45, .16); break;
+      case 'slipb': this.noise(.18, .4, 320, { q: .6, to: 140 }); break;
       case 'get': this.chime([76, 83], .07, .5, .13); break;
       case 'spark': this.chime([74, 78, 81, 86], .07, .9, .12); break;
       case 'camp': this.noise(.9, .3, 400, { q: .5, to: 1500, att: .15 }); this.chime([62, 66, 69, 74], .11, 1.5, .14); break;
